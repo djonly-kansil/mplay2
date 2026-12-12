@@ -5,12 +5,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      build_release:
-        description: "Also attempt signed release APK (requires GitHub Secrets)"
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   build-debug:
@@ -71,37 +65,55 @@ jobs:
           retention-days: 30
 
   build-release:
-    name: Build Signed Release APK (Optional)
+    name: Build Signed Release APK
     needs: build-debug
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check Release Signing Secrets
+        id: check_secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Release secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, PASSWORD) not fully set. Skipping release build."
+          fi
+
       - name: Set up JDK 21
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools"
 
       - name: Accept SDK licenses & install Android 36 platform
+        if: steps.check_secrets.outputs.enabled == 'true'
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platform-tools" "platforms;android-36.1" "build-tools;36.0.0" || sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
 
       - name: Generate Debug Keystore if missing
+        if: steps.check_secrets.outputs.enabled == 'true'
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
@@ -115,26 +127,37 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Decode Upload Keystore from GitHub Secrets
+      - name: Prepare Release Keystore from GitHub Secrets
+        if: steps.check_secrets.outputs.enabled == 'true'
         env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALIAS }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "SIGNING_KEYSTORE_BASE64 secret is not configured. Skipping release signing."
-            exit 1
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
+          if [ -n "$KEY_ALIAS" ] && [ "$KEY_ALIAS" != "upload" ]; then
+            keytool -changealias \
+              -alias "$KEY_ALIAS" \
+              -destalias "upload" \
+              -keystore my-upload-key.jks \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD"
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
 
       - name: Build Signed Release APK
+        if: steps.check_secrets.outputs.enabled == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.PASSWORD }}
         run: gradle :app:assembleRelease --stacktrace
 
       - name: Upload Release APK Artifact
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Mplay-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 30

@@ -29,9 +29,10 @@ You do **not** need a PC, terminal, or `gradle-wrapper.jar` binary. Pushing this
    - Scroll down to **Artifacts** on the workflow run summary page.
    - Download **`Mplay-debug-apk`**, unzip it, and install `app-debug.apk` on your Android 12+ phone.
 
-### Optional Release Build Secrets
+### Release Build Secrets
 
-If you want to generate a signed release APK via `Run workflow` (`build_release = true`), add these repository secrets under **Settings -> Secrets and variables -> Actions**:
-- `SIGNING_KEYSTORE_BASE64`: Base64-encoded `.jks` keystore file
-- `STORE_PASSWORD`: Keystore password
-- `KEY_PASSWORD`: Upload key password
+The workflow automatically builds **`Mplay-release-apk`** on `push` to `main` and `workflow_dispatch` when these repository secrets are configured under **Settings -> Secrets and variables -> Actions**:
+- `KEYSTORE_BASE64`: Base64-encoded `.jks` / `.keystore` file
+- `KEYSTORE_PASSWORD`: Keystore password
+- `PASSWORD`: Key password
+- `ALIAS`: Key alias in your keystore
