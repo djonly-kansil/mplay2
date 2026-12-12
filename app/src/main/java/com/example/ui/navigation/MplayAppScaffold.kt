@@ -1,0 +1,428 @@
+package com.example.ui.navigation
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.R
+import com.example.data.model.Song
+import com.example.ui.components.MiniPlayer
+import com.example.ui.components.QueueBottomSheet
+import com.example.ui.components.SongOptionsSheet
+import com.example.ui.screens.AlbumsScreen
+import com.example.ui.screens.ArtistsScreen
+import com.example.ui.screens.CollectionSongsDetailScreen
+import com.example.ui.screens.FavoritesScreen
+import com.example.ui.screens.FullscreenLyricsScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.NowPlayingScreen
+import com.example.ui.screens.PlaylistDetailScreen
+import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SongsScreen
+import com.example.ui.theme.MplayGold
+import com.example.ui.viewmodel.LibraryViewModel
+import com.example.ui.viewmodel.PlayerViewModel
+import com.example.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.launch
+
+private data class BottomTabItem(
+    val route: Any,
+    val labelRes: Int,
+    val icon: ImageVector
+)
+
+@Composable
+fun MplayAppScaffold(
+    libraryViewModel: LibraryViewModel,
+    playerViewModel: PlayerViewModel,
+    settingsViewModel: SettingsViewModel
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+
+    val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+    val playerState by playerViewModel.uiState.collectAsStateWithLifecycle()
+    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var songOptionsTarget by remember { mutableStateOf<Pair<Song, Long?>?>(null) }
+    var showQueueSheet by remember { mutableStateOf(false) }
+
+    val isFullPlayerRoute = destination?.hasRoute<RouteNowPlaying>() == true ||
+        destination?.hasRoute<RouteFullscreenLyrics>() == true
+
+    val bottomTabs = remember {
+        listOf(
+            BottomTabItem(RouteHome, R.string.nav_home, Icons.Rounded.Home),
+            BottomTabItem(RouteSongs, R.string.nav_songs, Icons.Rounded.MusicNote),
+            BottomTabItem(RouteAlbums, R.string.nav_albums, Icons.Rounded.Album),
+            BottomTabItem(RoutePlaylists, R.string.nav_playlists, Icons.AutoMirrored.Rounded.PlaylistPlay),
+            BottomTabItem(RouteFavorites, R.string.nav_favorites, Icons.Rounded.Favorite)
+        )
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            if (!isFullPlayerRoute) {
+                Column {
+                    if (playerState.playback.currentSong != null) {
+                        MiniPlayer(
+                            playbackState = playerState.playback,
+                            onOpenNowPlaying = {
+                                navController.navigate(RouteNowPlaying) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onTogglePlayPause = playerViewModel::togglePlayPause,
+                            onSkipNext = playerViewModel::skipNext
+                        )
+                    }
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        bottomTabs.forEach { tab ->
+                            val selected = when (tab.route) {
+                                RouteHome -> destination?.hasRoute<RouteHome>() == true
+                                RouteSongs -> destination?.hasRoute<RouteSongs>() == true
+                                RouteAlbums -> destination?.hasRoute<RouteAlbums>() == true ||
+                                    destination?.hasRoute<RouteAlbumDetail>() == true
+                                RoutePlaylists -> destination?.hasRoute<RoutePlaylists>() == true ||
+                                    destination?.hasRoute<RoutePlaylistDetail>() == true
+                                RouteFavorites -> destination?.hasRoute<RouteFavorites>() == true
+                                else -> false
+                            }
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MplayGold,
+                                    selectedTextColor = MplayGold,
+                                    indicatorColor = MplayGold.copy(alpha = 0.16f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = RouteHome,
+            modifier = if (isFullPlayerRoute) Modifier.fillMaxSize() else Modifier.padding(innerPadding)
+        ) {
+            composable<RouteHome> {
+                HomeScreen(
+                    libraryState = libraryState,
+                    currentSongId = playerState.playback.currentSong?.id,
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null },
+                    onShuffleAll = {
+                        if (libraryState.songs.isNotEmpty()) {
+                            val shuffled = libraryState.songs.shuffled()
+                            playerViewModel.playSongs(shuffled, 0)
+                        }
+                    },
+                    onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onNavigateAlbums = { navController.navigate(RouteAlbums) { launchSingleTop = true } },
+                    onNavigateArtists = { navController.navigate(RouteArtists) { launchSingleTop = true } },
+                    onNavigateFavorites = { navController.navigate(RouteFavorites) { launchSingleTop = true } },
+                    onNavigatePlaylists = { navController.navigate(RoutePlaylists) { launchSingleTop = true } },
+                    onNavigateSettings = { navController.navigate(RouteSettings) { launchSingleTop = true } },
+                    onOpenAlbum = { albumId -> navController.navigate(RouteAlbumDetail(albumId)) }
+                )
+            }
+
+            composable<RouteSongs> {
+                SongsScreen(
+                    libraryState = libraryState,
+                    currentSongId = playerState.playback.currentSong?.id,
+                    onSearchChange = libraryViewModel::onSearchQueryChange,
+                    onSortChange = libraryViewModel::onSortOptionChange,
+                    onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null }
+                )
+            }
+
+            composable<RouteAlbums> {
+                AlbumsScreen(
+                    libraryState = libraryState,
+                    onSearchChange = libraryViewModel::onSearchQueryChange,
+                    onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onAlbumClick = { album -> navController.navigate(RouteAlbumDetail(album.id)) }
+                )
+            }
+
+            composable<RouteAlbumDetail> { entry ->
+                val route = entry.toRoute<RouteAlbumDetail>()
+                val album by remember(route.albumId) {
+                    libraryViewModel.observeAlbum(route.albumId)
+                }.collectAsStateWithLifecycle(initialValue = null)
+
+                CollectionSongsDetailScreen(
+                    title = album?.title ?: stringResource(R.string.nav_albums),
+                    subtitle = album?.let { "${it.artist} • ${it.songCount} songs" }.orEmpty(),
+                    artUri = album?.artUri,
+                    songs = album?.songs.orEmpty(),
+                    currentSongId = playerState.playback.currentSong?.id,
+                    favoriteIds = libraryState.favoriteIds,
+                    onBack = { navController.popBackStack() },
+                    onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
+                    onShuffleAll = { songs -> playerViewModel.playSongs(songs.shuffled(), 0) },
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null }
+                )
+            }
+
+            composable<RouteArtists> {
+                ArtistsScreen(
+                    libraryState = libraryState,
+                    onSearchChange = libraryViewModel::onSearchQueryChange,
+                    onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onArtistClick = { artist -> navController.navigate(RouteArtistDetail(artist.name)) }
+                )
+            }
+
+            composable<RouteArtistDetail> { entry ->
+                val route = entry.toRoute<RouteArtistDetail>()
+                val artist by remember(route.artistName) {
+                    libraryViewModel.observeArtist(route.artistName)
+                }.collectAsStateWithLifecycle(initialValue = null)
+
+                CollectionSongsDetailScreen(
+                    title = artist?.name ?: route.artistName,
+                    subtitle = artist?.let { "${it.albumCount} albums • ${it.songCount} songs" }.orEmpty(),
+                    artUri = artist?.songs?.firstOrNull()?.albumArtUri,
+                    songs = artist?.songs.orEmpty(),
+                    currentSongId = playerState.playback.currentSong?.id,
+                    favoriteIds = libraryState.favoriteIds,
+                    onBack = { navController.popBackStack() },
+                    onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
+                    onShuffleAll = { songs -> playerViewModel.playSongs(songs.shuffled(), 0) },
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null }
+                )
+            }
+
+            composable<RoutePlaylists> {
+                PlaylistsScreen(
+                    playlists = libraryState.playlists,
+                    onCreatePlaylist = libraryViewModel::createPlaylist,
+                    onRenamePlaylist = libraryViewModel::renamePlaylist,
+                    onDeletePlaylist = libraryViewModel::deletePlaylist,
+                    onOpenPlaylist = { playlistId -> navController.navigate(RoutePlaylistDetail(playlistId)) }
+                )
+            }
+
+            composable<RoutePlaylistDetail> { entry ->
+                val route = entry.toRoute<RoutePlaylistDetail>()
+                val playlistName by remember(route.playlistId) {
+                    libraryViewModel.observePlaylistName(route.playlistId)
+                }.collectAsStateWithLifecycle(initialValue = "")
+                val playlistSongs by remember(route.playlistId) {
+                    libraryViewModel.observePlaylistSongs(route.playlistId)
+                }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+                PlaylistDetailScreen(
+                    playlistName = playlistName,
+                    songs = playlistSongs,
+                    currentSongId = playerState.playback.currentSong?.id,
+                    favoriteIds = libraryState.favoriteIds,
+                    onBack = { navController.popBackStack() },
+                    onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
+                    onAddAllToQueue = { songs ->
+                        playerViewModel.addAllToQueue(songs)
+                        Toast.makeText(context, context.getString(R.string.added_to_queue), Toast.LENGTH_SHORT).show()
+                    },
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to route.playlistId }
+                )
+            }
+
+            composable<RouteFavorites> {
+                FavoritesScreen(
+                    favoriteSongs = libraryState.favoriteSongs,
+                    currentSongId = playerState.playback.currentSong?.id,
+                    onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
+                    onShuffleAll = { songs -> playerViewModel.playSongs(songs.shuffled(), 0) },
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null }
+                )
+            }
+
+            composable<RouteSettings> {
+                SettingsScreen(
+                    uiState = settingsState,
+                    onBack = { navController.popBackStack() },
+                    onSetDefaultLyricsMode = settingsViewModel::setDefaultLyricsMode,
+                    onSetLyricsFontSize = settingsViewModel::setLyricsFontSize,
+                    onSetLyricsLineSpacing = settingsViewModel::setLyricsLineSpacing,
+                    onSetAutoScroll = settingsViewModel::setAutoScrollLyrics,
+                    onSetKeepScreenOn = settingsViewModel::setKeepScreenOnFullscreen,
+                    onSetDarkThemeStyle = settingsViewModel::setDarkThemeStyle,
+                    onSetDefaultSort = settingsViewModel::setDefaultSortOption,
+                    onRefreshLibrary = settingsViewModel::refreshLibrary
+                )
+            }
+
+            composable<RouteNowPlaying> {
+                NowPlayingScreen(
+                    uiState = playerState,
+                    onBack = { navController.popBackStack() },
+                    onOpenFullscreenLyrics = {
+                        navController.navigate(RouteFullscreenLyrics) { launchSingleTop = true }
+                    },
+                    onOpenQueue = { showQueueSheet = true },
+                    onOpenSongOptions = {
+                        playerState.playback.currentSong?.let { song ->
+                            songOptionsTarget = song to null
+                        }
+                    },
+                    onToggleFavorite = playerViewModel::toggleFavoriteCurrent,
+                    onTogglePlayPause = playerViewModel::togglePlayPause,
+                    onSeek = playerViewModel::seekTo,
+                    onSkipNext = playerViewModel::skipNext,
+                    onSkipPrevious = playerViewModel::skipPrevious,
+                    onToggleShuffle = playerViewModel::toggleShuffle,
+                    onCycleRepeat = playerViewModel::cycleRepeatMode
+                )
+            }
+
+            composable<RouteFullscreenLyrics> {
+                val successMsg = stringResource(R.string.lyrics_loaded_toast)
+                val failMsg = stringResource(R.string.lyrics_load_failed_toast)
+                FullscreenLyricsScreen(
+                    uiState = playerState,
+                    onClose = { navController.popBackStack() },
+                    onTogglePlayPause = playerViewModel::togglePlayPause,
+                    onSeek = playerViewModel::seekTo,
+                    onSkipNext = playerViewModel::skipNext,
+                    onSkipPrevious = playerViewModel::skipPrevious,
+                    onToggleShuffle = playerViewModel::toggleShuffle,
+                    onCycleRepeat = playerViewModel::cycleRepeatMode,
+                    onToggleLyricsMode = playerViewModel::toggleLyricsMode,
+                    onToggleSecondaryLine = playerViewModel::toggleSecondaryLine,
+                    onPickLrcFile = { uri ->
+                        playerViewModel.linkManualLrc(uri, successMsg, failMsg)
+                    },
+                    onUnlinkManualLrc = playerViewModel::unlinkManualLrc,
+                    onSetFontSize = playerViewModel::setLyricsFontSize,
+                    onSetLineSpacing = playerViewModel::setLyricsLineSpacing,
+                    onSetKeepScreenOn = playerViewModel::setKeepScreenOnFullscreen,
+                    onClearStatusMessage = playerViewModel::clearStatusMessage
+                )
+            }
+        }
+    }
+
+    songOptionsTarget?.let { (song, playlistId) ->
+        SongOptionsSheet(
+            song = song,
+            isFavorite = song.id in libraryState.favoriteIds,
+            playlists = libraryState.playlists,
+            extraRemovePlaylistLabel = if (playlistId != null) {
+                stringResource(R.string.action_remove_from_playlist)
+            } else null,
+            onRemoveFromPlaylist = if (playlistId != null) {
+                { libraryViewModel.removeSongFromPlaylist(playlistId, song.id) }
+            } else null,
+            onToggleFavorite = { libraryViewModel.toggleFavorite(song.id) },
+            onAddToQueue = {
+                playerViewModel.addToQueue(song)
+                Toast.makeText(context, context.getString(R.string.added_to_queue), Toast.LENGTH_SHORT).show()
+            },
+            onAddToPlaylist = { targetPlaylistId ->
+                libraryViewModel.addSongToPlaylist(targetPlaylistId, song.id)
+            },
+            onCreatePlaylistAndAdd = { newName ->
+                scope.launch {
+                    val newId = (context.applicationContext as com.example.MplayApplication)
+                        .musicLibraryRepository.createPlaylist(newName)
+                    if (newId > 0L) {
+                        libraryViewModel.addSongToPlaylist(newId, song.id)
+                    }
+                }
+            },
+            onDismiss = { songOptionsTarget = null }
+        )
+    }
+
+    if (showQueueSheet) {
+        QueueBottomSheet(
+            playbackState = playerState.playback,
+            onSelectIndex = playerViewModel::playQueueIndex,
+            onMoveItem = playerViewModel::moveQueueItem,
+            onRemoveItem = playerViewModel::removeFromQueue,
+            onDismiss = { showQueueSheet = false }
+        )
+    }
+}

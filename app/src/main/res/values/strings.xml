@@ -1,0 +1,116 @@
+<resources>
+    <string name="app_name">Mplay</string>
+
+    <!-- Navigation & Screens -->
+    <string name="nav_home">Home</string>
+    <string name="nav_songs">Songs</string>
+    <string name="nav_albums">Albums</string>
+    <string name="nav_artists">Artists</string>
+    <string name="nav_playlists">Playlists</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_settings">Settings</string>
+    <string name="title_now_playing">Now Playing</string>
+    <string name="title_queue">Playback Queue</string>
+
+    <!-- Permissions -->
+    <string name="permission_title">Access Local Music</string>
+    <string name="permission_rationale">Mplay scans audio files stored on your device completely offline. No internet connection is ever used.</string>
+    <string name="permission_grant_button">Allow Music Access</string>
+    <string name="permission_denied_hint">Permission is required to read your local music library. You can enable it in Android Settings.</string>
+    <string name="permission_open_settings">Open App Settings</string>
+
+    <!-- Library & Search -->
+    <string name="search_hint">Search songs, artists, albums…</string>
+    <string name="library_empty_title">No Local Music Found</string>
+    <string name="library_empty_subtitle">Add MP3, FLAC, M4A, or OGG files to your device and tap refresh to scan again.</string>
+    <string name="action_refresh_library">Refresh Library</string>
+    <string name="action_shuffle_all">Shuffle All</string>
+    <string name="action_play_all">Play All</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_duration">Duration</string>
+    <string name="home_recently_added">Recently Added</string>
+    <string name="home_quick_picks">Your Collection</string>
+    <string name="home_favorites_shortcut">Liked Songs</string>
+    <string name="home_playlists_shortcut">Playlists</string>
+    <string name="songs_count_format">%1$d songs</string>
+    <string name="albums_count_format">%1$d albums</string>
+    <string name="artists_count_format">%1$d artists</string>
+    <string name="unknown_artist">Unknown Artist</string>
+    <string name="unknown_album">Unknown Album</string>
+
+    <!-- Player & Controls -->
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_next">Next track</string>
+    <string name="cd_previous">Previous track</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat">Cycle repeat mode</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_queue">Open queue</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_collapse">Collapse</string>
+    <string name="cd_album_art">Album artwork</string>
+    <string name="swipe_up_for_lyrics">Swipe up for Lyrics</string>
+    <string name="no_track_playing">No song playing</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_mode_sync">SYNC</string>
+    <string name="lyrics_mode_static">STATIC</string>
+    <string name="lyrics_source_lrc">LRC</string>
+    <string name="lyrics_source_embedded">EMBEDDED</string>
+    <string name="lyrics_source_none">NO LYRICS</string>
+    <string name="lyrics_empty_title">Lyrics Unavailable</string>
+    <string name="lyrics_empty_subtitle">No matching .lrc file or embedded lyrics tag was found for this track.</string>
+    <string name="lyrics_pick_lrc">Select .lrc File</string>
+    <string name="lyrics_remove_lrc">Unlink Manual .lrc</string>
+    <string name="lyrics_follow_active">Follow Active Lyric</string>
+    <string name="lyrics_options_title">Lyrics &amp; Track Options</string>
+    <string name="lyrics_font_size">Font Size</string>
+    <string name="lyrics_line_spacing">Line Spacing</string>
+    <string name="lyrics_fullscreen_keep_screen_on">Keep Screen On in Fullscreen</string>
+    <string name="lyrics_auto_scroll">Auto-Scroll Lyrics</string>
+    <string name="lyrics_loaded_toast">Linked local .lrc file</string>
+    <string name="lyrics_load_failed_toast">Could not read selected .lrc file</string>
+
+    <!-- Playlists & Favorites -->
+    <string name="playlist_create">New Playlist</string>
+    <string name="playlist_rename">Rename Playlist</string>
+    <string name="playlist_delete">Delete Playlist</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="playlist_empty_title">No Playlists Yet</string>
+    <string name="playlist_empty_subtitle">Create a playlist to organize your offline tracks.</string>
+    <string name="playlist_tracks_empty">This playlist has no songs yet.</string>
+    <string name="favorites_empty_title">No Favorite Songs</string>
+    <string name="favorites_empty_subtitle">Tap the heart icon on any song to save it here.</string>
+    <string name="action_add_to_playlist">Add to Playlist</string>
+    <string name="action_add_to_queue">Add to Queue</string>
+    <string name="action_remove_from_playlist">Remove from Playlist</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_create">Create</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Queue -->
+    <string name="queue_empty">Playback queue is empty</string>
+    <string name="queue_now_playing">Now Playing</string>
+    <string name="queue_up_next">Up Next</string>
+    <string name="added_to_queue">Added to queue</string>
+
+    <!-- Settings -->
+    <string name="settings_section_lyrics">Lyrics Experience</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_library">Library &amp; About</string>
+    <string name="settings_default_lyrics_mode">Default Lyrics Mode</string>
+    <string name="settings_dark_theme_style">Dark Theme Style</string>
+    <string name="theme_charcoal">Dark Charcoal</string>
+    <string name="theme_amoled">Pure Black AMOLED</string>
+    <string name="settings_default_sort">Default Song Sorting</string>
+    <string name="settings_refresh_library">Rescan Local Music</string>
+    <string name="settings_refresh_subtitle">Scan MediaStore for newly added tracks</string>
+    <string name="settings_offline_badge">100% Offline • Zero Network Access</string>
+    <string name="settings_app_version">App Version</string>
+    <string name="library_refreshed">Library refreshed</string>
+</resources>

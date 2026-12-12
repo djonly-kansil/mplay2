@@ -1,0 +1,48 @@
+package com.example
+
+import android.app.Application
+import com.example.data.db.MplayDatabase
+import com.example.data.library.MediaStoreScanner
+import com.example.data.library.MusicLibraryRepository
+import com.example.data.prefs.SettingsRepository
+import com.example.lyrics.EmbeddedLyricsReader
+import com.example.lyrics.LyricsRepository
+import com.example.player.PlaybackController
+
+class MplayApplication : Application() {
+
+    lateinit var database: MplayDatabase
+        private set
+
+    lateinit var settingsRepository: SettingsRepository
+        private set
+
+    lateinit var musicLibraryRepository: MusicLibraryRepository
+        private set
+
+    lateinit var lyricsRepository: LyricsRepository
+        private set
+
+    lateinit var playbackController: PlaybackController
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        database = MplayDatabase.getInstance(this)
+        settingsRepository = SettingsRepository(this)
+        musicLibraryRepository = MusicLibraryRepository(
+            scanner = MediaStoreScanner(this),
+            playlistDao = database.playlistDao()
+        )
+        lyricsRepository = LyricsRepository(
+            context = this,
+            playlistDao = database.playlistDao(),
+            embeddedLyricsReader = EmbeddedLyricsReader(this)
+        )
+        playbackController = PlaybackController(
+            context = this,
+            settingsRepository = settingsRepository
+        )
+        playbackController.initialize()
+    }
+}

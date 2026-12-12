@@ -1,0 +1,6 @@
+{
+  "name": "Mplay",
+  "description": "100% offline Android music player with dark charcoal & gold UI and immersive fullscreen synchronized lyrics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,677 @@
+PROJECT: MPLAY — OFFLINE ANDROID MUSIC PLAYER
+
+Bertindaklah sebagai Senior Android Developer dan Software Architect. Tugasmu adalah membangun sebuah aplikasi Android native bernama Mplay, yaitu pemutar musik offline dengan fitur fullscreen lyrics sebagai keunggulan utamanya.
+
+Saya tidak menggunakan PC atau Android Studio. Seluruh pengelolaan source code dilakukan melalui HP menggunakan SPCK Editor, kemudian di-push ke GitHub. Proses kompilasi APK harus dilakukan secara otomatis melalui GitHub Actions.
+
+PENTING: Saya hanya membutuhkan seluruh file proyek dan konfigurasi yang siap dimasukkan ke repository GitHub. Jangan memberikan tutorial panjang atau sekadar contoh kode. Bangun proyek yang benar-benar bisa dikompilasi.
+
+1. IDENTITAS DAN SPESIFIKASI
+
+Application name: Mplay
+
+Package name: com.mplay.music
+
+Platform: Android Native
+
+Programming language: Kotlin
+
+Minimum SDK: API 31 (Android 12)
+
+Target SDK: API 36 (Android 16), atau versi stabil lebih baru jika toolchain kompatibel.
+
+UI framework: Jetpack Compose
+
+Audio engine: AndroidX Media3 ExoPlayer
+
+Architecture: MVVM dengan struktur sederhana dan terorganisasi.
+
+Orientation: Portrait only.
+
+Theme: Dark.
+
+Network: Completely offline.
+
+Build system: Gradle.
+
+CI/CD: GitHub Actions.
+
+Output: Installable APK.
+
+Gunakan dependency seminimal mungkin. Hindari library yang tidak memberikan manfaat nyata.
+
+2. ATURAN OFFLINE DAN PRIVASI
+
+Aplikasi harus benar-benar offline.
+
+Ketentuan:
+
+Jangan menambahkan INTERNET permission pada AndroidManifest.xml.
+
+Jangan menggunakan API eksternal.
+
+Jangan menggunakan Firebase.
+
+Jangan menggunakan analytics.
+
+Jangan menggunakan iklan.
+
+Jangan menggunakan WebView.
+
+Jangan menggunakan login atau registrasi.
+
+Jangan membuat koneksi ke server mana pun.
+
+Jangan melakukan pencarian lirik online.
+
+Jangan menggunakan library yang diam-diam membutuhkan koneksi internet saat aplikasi berjalan.
+
+Catatan: GitHub Actions tetap diperbolehkan mengakses internet untuk mengunduh dependency dan membangun APK. Larangan internet hanya berlaku untuk aplikasi yang sudah terinstal di perangkat pengguna.
+
+3. MUSIC LIBRARY
+
+Buat sistem pemindaian musik lokal menggunakan Android MediaStore.
+
+Fitur:
+
+Menampilkan seluruh lagu audio yang tersedia.
+
+Daftar lagu.
+
+Daftar album.
+
+Daftar artis.
+
+Pencarian berdasarkan judul lagu, artis, dan album.
+
+Menampilkan durasi lagu.
+
+Menampilkan album art jika tersedia.
+
+Sorting berdasarkan judul, artis, album, dan durasi.
+
+Menampilkan informasi ketika library kosong.
+
+Refresh library secara manual.
+
+Memperbarui daftar ketika pengguna meminta pemindaian ulang.
+
+Permission harus disesuaikan dengan versi Android:
+
+Android 12: READ_EXTERNAL_STORAGE.
+
+Android 13 ke atas: READ_MEDIA_AUDIO.
+
+Gunakan mekanisme runtime permission yang benar.
+
+Jangan meminta MANAGE_EXTERNAL_STORAGE. Jangan meminta akses seluruh file jika MediaStore sudah mencukupi.
+
+Gunakan ContentResolver dan MediaStore dengan pengelolaan resource yang baik.
+
+4. MUSIC PLAYER
+
+Gunakan AndroidX Media3 ExoPlayer.
+
+Fitur wajib:
+
+Play.
+
+Pause.
+
+Next.
+
+Previous.
+
+Seek bar.
+
+Current playback time.
+
+Total duration.
+
+Shuffle.
+
+Repeat off, repeat one, repeat all.
+
+Playback queue.
+
+Pemutaran lagu berikutnya secara otomatis.
+
+Menampilkan album art.
+
+Menampilkan judul lagu dan nama artis.
+
+Menyimpan posisi pemutaran yang diperlukan.
+
+Buat MediaSessionService agar pemutaran musik tetap berjalan ketika aplikasi berada di background atau layar terkunci.
+
+Implementasikan:
+
+MediaSession.
+
+MediaSessionService.
+
+Media notification.
+
+Lock screen controls.
+
+Foreground service dengan tipe mediaPlayback.
+
+Permission foreground service sesuai ketentuan Android.
+
+Notification permission untuk Android 13 ke atas.
+
+Pastikan lifecycle player dan service dikelola dengan benar. Jangan membuat ExoPlayer berulang kali tanpa kebutuhan.
+
+5. LYRICS SYSTEM
+
+Ini adalah fitur utama Mplay.
+
+Aplikasi harus mendukung dua sumber lirik:
+
+A. External LRC file.
+
+B. Embedded lyrics dari metadata file audio.
+
+Format metadata yang perlu dipertimbangkan:
+
+ID3 USLT.
+
+Vorbis comments.
+
+Metadata embedded yang dapat dibaca dari format audio melalui mekanisme yang sesuai.
+
+Prioritas sumber:
+
+File LRC eksternal.
+
+Embedded lyrics.
+
+Jika keduanya tidak ditemukan, tampilkan pesan bahwa lirik belum tersedia.
+
+Buat sistem pencocokan file LRC dengan lagu berdasarkan nama file dan metadata yang relevan.
+
+Sediakan fitur untuk memilih file LRC secara manual melalui Android Storage Access Framework.
+
+Jangan menggunakan akses file secara langsung jika document picker Android sudah mencukupi.
+
+LRC Parser
+
+Buat parser LRC yang mendukung:
+
+Timestamp standar.
+
+Multiple timestamps dalam satu baris.
+
+Metadata title.
+
+Metadata artist.
+
+Offset.
+
+Baris kosong.
+
+Lirik dengan karakter Unicode.
+
+Bahasa Indonesia dan berbagai bahasa lainnya.
+
+Parser harus mampu menangani file LRC yang tidak sempurna tanpa menyebabkan aplikasi crash.
+
+Dua mode lirik
+
+Mode pertama: SYNCHRONIZED LYRICS.
+
+Lirik mengikuti waktu lagu.
+
+Baris aktif mendapatkan highlight.
+
+Auto-scroll.
+
+Ketukan pada baris lirik memindahkan playback ke timestamp terkait.
+
+Perubahan posisi lagu memperbarui baris aktif.
+
+Sinkronisasi harus akurat dan tidak menyebabkan scrolling berlebihan.
+
+Mode kedua: STATIC LYRICS.
+
+Seluruh lirik ditampilkan sebagai teks biasa.
+
+Tidak membutuhkan timestamp.
+
+Tidak melakukan auto-scroll berdasarkan waktu lagu.
+
+Pengguna dapat menggulir secara bebas.
+
+Pengguna dapat berpindah mode melalui kontrol yang mudah ditemukan.
+
+Lyrics interaction
+
+Ukuran font dapat diatur.
+
+Jarak antarbaris dapat diatur.
+
+Pengguna dapat menggulir secara manual.
+
+Ketika pengguna menggulir manual, jeda sementara auto-scroll.
+
+Sediakan tombol untuk kembali mengikuti lirik aktif.
+
+Jika lirik tidak ditemukan, tampilkan empty state yang menarik.
+
+Jangan pernah menampilkan teks error mentah kepada pengguna.
+
+6. FULLSCREEN LYRICS EXPERIENCE
+
+Buat tampilan fullscreen yang menjadi identitas utama Mplay.
+
+Ketentuan:
+
+Immersive fullscreen.
+
+Menyembunyikan status bar dan navigation bar ketika mode fullscreen aktif.
+
+Background hitam atau dark.
+
+Teks lirik mudah dibaca.
+
+Tidak terlalu banyak elemen dekoratif.
+
+Animasi perpindahan baris yang halus.
+
+Highlight lirik aktif yang jelas.
+
+Area lirik menggunakan ruang layar secara maksimal.
+
+Kontrol pemutar musik mudah diakses.
+
+Tombol kembali harus tetap berfungsi.
+
+Mendukung ukuran layar Android yang berbeda.
+
+Pengguna dapat mengaktifkan dan menonaktifkan fullscreen.
+
+Tambahkan opsi keep screen on ketika fullscreen lyrics aktif. Opsi ini dapat dinonaktifkan melalui pengaturan.
+
+PENTING: Jangan memaksa landscape. Seluruh aplikasi hanya boleh portrait.
+
+7. USER INTERFACE
+
+Gunakan Jetpack Compose dengan Material 3.
+
+Desain:
+
+Dark minimalis.
+
+Modern.
+
+Bersih.
+
+Ringan.
+
+Tidak terlalu banyak animasi.
+
+Tidak menggunakan efek blur berat.
+
+Tidak menggunakan gradient berlebihan.
+
+Prioritaskan keterbacaan.
+
+Buat halaman:
+
+Home.
+
+Songs.
+
+Albums.
+
+Artists.
+
+Playlists.
+
+Favorites.
+
+Now Playing.
+
+Fullscreen Lyrics.
+
+Settings.
+
+Navigation harus mudah digunakan dengan satu tangan.
+
+Tambahkan mini player pada bagian bawah ketika ada lagu yang sedang diputar.
+
+Gunakan layout portrait responsif untuk berbagai ukuran perangkat.
+
+8. PLAYLIST DAN FAVORITES
+
+Fitur:
+
+Membuat playlist.
+
+Mengubah nama playlist.
+
+Menghapus playlist.
+
+Menambahkan lagu.
+
+Menghapus lagu dari playlist.
+
+Menandai lagu favorit.
+
+Menampilkan daftar favorit.
+
+Memutar playlist.
+
+Menambahkan lagu ke queue.
+
+Simpan informasi playlist dan favorit secara lokal.
+
+Gunakan Room hanya jika benar-benar diperlukan. Jika menggunakan Room, buat migrasi database yang benar. Hindari kehilangan data pengguna ketika versi aplikasi diperbarui.
+
+9. SETTINGS
+
+Buat halaman pengaturan yang berisi:
+
+Lyrics mode default.
+
+Lyrics font size.
+
+Lyrics line spacing.
+
+Auto-scroll preference.
+
+Keep screen on.
+
+Dark theme.
+
+Sorting preference.
+
+Library refresh.
+
+App version.
+
+Simpan pengaturan menggunakan DataStore Preferences.
+
+Tidak perlu membuat pengaturan yang tidak memiliki fungsi nyata.
+
+10. PERFORMANCE DAN OPTIMIZATION
+
+Mplay harus ringan untuk perangkat Android 12 ke atas.
+
+Prioritas:
+
+Startup cepat.
+
+Penggunaan RAM rendah.
+
+Penggunaan CPU rendah.
+
+Tidak melakukan pekerjaan berat di main thread.
+
+Hindari pemindaian MediaStore berulang.
+
+Gunakan coroutine untuk operasi asynchronous.
+
+Gunakan LazyColumn untuk daftar panjang.
+
+Hindari recomposition yang tidak perlu.
+
+Hindari memory leak.
+
+Kelola lifecycle dengan benar.
+
+Lepaskan resource yang tidak digunakan.
+
+Jangan membuat background service tambahan yang tidak diperlukan.
+
+Hindari dependency berlebihan.
+
+Hindari library yang tidak digunakan.
+
+Jangan mengorbankan kestabilan demi optimasi ukuran APK.
+
+11. ORIENTATION DAN ANDROID COMPATIBILITY
+
+Aplikasi hanya mendukung portrait.
+
+Tetapkan screenOrientation portrait pada Activity yang sesuai.
+
+Pastikan:
+
+Tidak ada tampilan landscape.
+
+Layout tidak terpotong pada layar kecil.
+
+Insets ditangani dengan benar.
+
+Edge-to-edge tidak membuat tombol tertutup.
+
+Back navigation berjalan dengan benar.
+
+Permission ditangani berdasarkan versi Android.
+
+Media playback kompatibel dengan Android 12 ke atas.
+
+12. PROJECT STRUCTURE
+
+Gunakan struktur yang jelas dan tidak berlebihan.
+
+Kamu boleh menyesuaikan struktur jika ada pendekatan yang lebih sederhana, tetapi jangan membuat terlalu banyak file yang tidak diperlukan.
+
+13. GITHUB ACTIONS — AUTOMATIC APK BUILD
+
+Ini bagian yang sangat penting.
+
+Saya tidak menggunakan Android Studio, PC, atau terminal lokal.
+
+Seluruh proses build harus dilakukan melalui GitHub Actions.
+
+Buat workflow: .github/workflows/android.yml
+
+Ketentuan:
+
+Trigger ketika push ke branch main.
+
+Trigger juga melalui workflow_dispatch.
+
+Menggunakan JDK yang kompatibel dengan Android Gradle Plugin.
+
+Menggunakan Android SDK yang diperlukan.
+
+Menginstal Gradle melalui setup action yang sesuai.
+
+Jangan mewajibkan saya membuat Gradle Wrapper binary secara manual melalui SPCK.
+
+Gunakan Gradle version yang kompatibel dengan plugin proyek.
+
+Menjalankan Gradle assembleDebug.
+
+Menghasilkan APK.
+
+Mengunggah APK menggunakan upload-artifact.
+
+Berikan nama artifact Mplay-debug-apk.
+
+APK dapat diunduh dari halaman GitHub Actions.
+
+Jika build gagal, tampilkan log yang membantu menemukan penyebabnya.
+
+Jangan mengandalkan file lokal atau path yang tidak tersedia di GitHub Actions.
+
+Debug APK harus bisa langsung diinstal untuk pengujian.
+
+Jangan memasukkan signing key atau password ke dalam source code.
+
+Jika menyediakan release build, buat sebagai tahap tambahan menggunakan GitHub Secrets. Jangan menjadikan release signing sebagai syarat agar debug APK berhasil dibangun.
+
+14. DEPENDENCY DAN VERSIONS
+
+Pilih dependency AndroidX dan library yang stabil.
+
+Pastikan kompatibilitas antara:
+
+Kotlin.
+
+Android Gradle Plugin.
+
+Gradle.
+
+Compose Compiler atau Kotlin Compose Plugin.
+
+Jetpack Compose.
+
+Material 3.
+
+AndroidX Media3.
+
+DataStore.
+
+Room jika digunakan.
+
+Jangan menggunakan versi dependency fiktif.
+
+Jangan menggunakan dependency preview atau experimental tanpa alasan yang kuat.
+
+Pin versi dependency agar build konsisten.
+
+15. TESTING
+
+Buat setidaknya pengujian untuk:
+
+LRC parser.
+
+Multiple timestamps.
+
+Offset LRC.
+
+Lirik tanpa timestamp.
+
+Empty lyrics.
+
+Playlist operations.
+
+Playback state jika memungkinkan.
+
+Pastikan:
+
+Tidak ada import yang hilang.
+
+Tidak ada referensi class yang tidak dibuat.
+
+Tidak ada fungsi yang hanya berupa placeholder.
+
+Tidak ada tombol yang tidak berfungsi.
+
+Tidak ada dependency yang tidak terdaftar.
+
+AndroidManifest lengkap.
+
+Seluruh file saling terhubung.
+
+Jangan menyatakan proyek berhasil dikompilasi jika belum benar-benar diuji melalui proses build.
+
+16. OUTPUT YANG SAYA INGINKAN
+
+Saya ingin kamu menghasilkan seluruh isi proyek Mplay.
+
+Jangan hanya memberikan:
+
+Contoh kode.
+
+Pseudocode.
+
+Potongan kode.
+
+Tutorial Android Studio.
+
+Struktur folder tanpa isi file.
+
+Berikan:
+
+Struktur folder final.
+
+Seluruh file konfigurasi.
+
+Seluruh source code Kotlin.
+
+Seluruh file XML yang dibutuhkan.
+
+Seluruh resource yang dibutuhkan.
+
+GitHub Actions workflow.
+
+README.md berisi petunjuk penggunaan dan build.
+
+Daftar file yang perlu saya buat di SPCK Editor.
+
+Petunjuk push ke GitHub.
+
+Petunjuk mengunduh APK hasil build.
+
+Setiap file harus disajikan secara terpisah dengan:
+
+Path lengkap file.
+
+Nama file.
+
+Isi file lengkap.
+
+Tidak boleh menggunakan tanda seperti "lanjutkan kode sebelumnya".
+
+Tidak boleh menghilangkan bagian kode dengan alasan terlalu panjang.
+
+Karena proyek mungkin terlalu besar untuk satu jawaban, kerjakan secara bertahap.
+
+Bagi menjadi beberapa bagian:
+
+PART 1: Project configuration dan Gradle.
+
+PART 2: Android Manifest dan application setup.
+
+PART 3: Data layer dan music library.
+
+PART 4: Audio player dan background service.
+
+PART 5: Lyrics parser dan lyrics engine.
+
+PART 6: UI dan seluruh halaman.
+
+PART 7: Settings, playlist, dan favorites.
+
+PART 8: GitHub Actions dan README.
+
+PART 9: Pemeriksaan integrasi dan perbaikan.
+
+Setelah setiap bagian, berhenti dan tunggu saya meminta bagian selanjutnya.
+
+Jangan mengulang file yang sudah diberikan kecuali ada revisi yang diperlukan.
+
+17. FINAL REQUIREMENT
+
+Tujuan akhirnya adalah menghasilkan aplikasi Android native bernama Mplay yang:
+
+Bisa dipasang pada Android 12 ke atas.
+
+Bisa membaca musik lokal.
+
+Bisa memutar musik secara offline.
+
+Bisa berjalan di background.
+
+Mendukung file LRC.
+
+Mendukung embedded lyrics.
+
+Memiliki synchronized dan static lyrics.
+
+Memiliki fullscreen portrait lyrics.
+
+Memiliki UI dark minimalis.
+
+Tidak memiliki koneksi internet.
+
+Ringan dan stabil.
+
+Bisa dibangun menggunakan GitHub Actions tanpa Android Studio atau PC.
+
+Utamakan aplikasi yang benar-benar berfungsi daripada aplikasi yang hanya terlihat bagus. Jangan mengorbankan arsitektur, kestabilan, atau kompatibilitas demi mengejar banyak fitur.

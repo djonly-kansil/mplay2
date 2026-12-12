@@ -1,0 +1,89 @@
+package com.example.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.data.library.MusicLibraryRepository
+import com.example.data.model.DarkThemeStyle
+import com.example.data.model.LyricsMode
+import com.example.data.model.SortOption
+import com.example.data.prefs.AppSettings
+import com.example.data.prefs.SettingsRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SettingsUiState(
+    val settings: AppSettings = AppSettings(),
+    val isRefreshing: Boolean = false,
+    val totalSongs: Int = 0,
+    val appVersion: String = BuildConfig.VERSION_NAME
+)
+
+class SettingsViewModel(
+    private val settingsRepository: SettingsRepository,
+    private val libraryRepository: MusicLibraryRepository
+) : ViewModel() {
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        settingsRepository.settingsFlow,
+        libraryRepository.isScanning,
+        libraryRepository.songs
+    ) { settings, scanning, songs ->
+        SettingsUiState(
+            settings = settings,
+            isRefreshing = scanning,
+            totalSongs = songs.size,
+            appVersion = BuildConfig.VERSION_NAME
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = SettingsUiState()
+    )
+
+    fun setDefaultLyricsMode(mode: LyricsMode) {
+        viewModelScope.launch { settingsRepository.setDefaultLyricsMode(mode) }
+    }
+
+    fun setLyricsFontSize(sizeSp: Float) {
+        viewModelScope.launch { settingsRepository.setLyricsFontSize(sizeSp) }
+    }
+
+    fun setLyricsLineSpacing(multiplier: Float) {
+        viewModelScope.launch { settingsRepository.setLyricsLineSpacing(multiplier) }
+    }
+
+    fun setAutoScrollLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoScrollLyrics(enabled) }
+    }
+
+    fun setKeepScreenOnFullscreen(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setKeepScreenOnFullscreen(enabled) }
+    }
+
+    fun setDarkThemeStyle(style: DarkThemeStyle) {
+        viewModelScope.launch { settingsRepository.setDarkThemeStyle(style) }
+    }
+
+    fun setDefaultSortOption(sortOption: SortOption) {
+        viewModelScope.launch { settingsRepository.setDefaultSortOption(sortOption) }
+    }
+
+    fun refreshLibrary() {
+        viewModelScope.launch { libraryRepository.rescanLibrary() }
+    }
+
+    class Factory(
+        private val settingsRepository: SettingsRepository,
+        private val libraryRepository: MusicLibraryRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return SettingsViewModel(settingsRepository, libraryRepository) as T
+        }
+    }
+}
