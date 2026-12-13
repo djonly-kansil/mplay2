@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
             val settingsViewModel: SettingsViewModel = viewModel(
                 factory = SettingsViewModel.Factory(
                     settingsRepository = app.settingsRepository,
-                    libraryRepository = app.musicLibraryRepository
+                    libraryRepository = app.musicLibraryRepository,
+                    systemVolumeController = app.systemVolumeController
                 )
             )
 
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     hasAudioPermission = granted
                     if (granted) showDeniedHint = false
                 }
+                app.systemVolumeController.refresh()
             }
 
             val isLightTheme = settingsState.settings.darkThemeStyle == DarkThemeStyle.LIGHT

@@ -13,6 +13,7 @@ import com.example.data.model.LyricsMode
 import com.example.data.model.SortOption
 import com.example.data.prefs.AppSettings
 import com.example.data.prefs.SettingsRepository
+import com.example.player.SystemVolumeController
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,18 +30,20 @@ data class SettingsUiState(
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
-    private val libraryRepository: MusicLibraryRepository
+    private val libraryRepository: MusicLibraryRepository,
+    private val systemVolumeController: SystemVolumeController
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settingsFlow,
         settingsRepository.equalizerFlow,
+        systemVolumeController.volumeFraction,
         libraryRepository.isScanning,
         libraryRepository.songs
-    ) { settings, equalizer, scanning, songs ->
+    ) { settings, equalizer, systemVolume, scanning, songs ->
         SettingsUiState(
             settings = settings,
-            equalizer = equalizer,
+            equalizer = equalizer.copy(volumeLevel = systemVolume),
             isRefreshing = scanning,
             totalSongs = songs.size,
             appVersion = BuildConfig.VERSION_NAME
@@ -91,6 +94,14 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setEqualizerBandGain(mode, bandIndex, gainDb) }
     }
 
+    fun stepEqualizerBandGain(mode: EqBandMode, bandIndex: Int, deltaDb: Float) {
+        viewModelScope.launch { settingsRepository.stepEqualizerBandGain(mode, bandIndex, deltaDb) }
+    }
+
+    fun setEqualizerAdjustStep(stepDb: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerAdjustStep(stepDb) }
+    }
+
     fun resetEqualizerMode(mode: EqBandMode) {
         viewModelScope.launch { settingsRepository.resetEqualizerMode(mode) }
     }
@@ -100,7 +111,7 @@ class SettingsViewModel(
     }
 
     fun setEqualizerVolume(volume: Float) {
-        viewModelScope.launch { settingsRepository.setEqualizerVolume(volume) }
+        systemVolumeController.setSystemVolume(volume)
     }
 
     fun setEqualizerSubwoofer(level: Float) {
@@ -113,11 +124,16 @@ class SettingsViewModel(
 
     class Factory(
         private val settingsRepository: SettingsRepository,
-        private val libraryRepository: MusicLibraryRepository
+        private val libraryRepository: MusicLibraryRepository,
+        private val systemVolumeController: SystemVolumeController
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(settingsRepository, libraryRepository) as T
+            return SettingsViewModel(
+                settingsRepository = settingsRepository,
+                libraryRepository = libraryRepository,
+                systemVolumeController = systemVolumeController
+            ) as T
         }
     }
 }

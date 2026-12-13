@@ -84,5 +84,8 @@ class PlaybackAndLyricsModelTest {
         val defaults = EqualizerSettings()
         assertEquals(1.0f, defaults.volumeLevel, 0.001f)
         assertEquals(0.0f, defaults.subwooferLevel, 0.001f)
+        assertEquals(1.0f, defaults.adjustStepDb, 0.001f)
+        assertEquals(1.5f, SettingsRepository.roundToTenth(1.0f + 0.5f), 0.0001f)
+        assertEquals(-14.5f, SettingsRepository.roundToTenth(-14.0f - 0.5f), 0.0001f)
     }
 }

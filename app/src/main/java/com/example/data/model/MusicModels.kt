@@ -58,7 +58,8 @@ data class EqualizerSettings(
     val bands10: List<Float> = List(10) { 0f },
     val bands31: List<Float> = List(31) { 0f },
     val volumeLevel: Float = 1.0f,
-    val subwooferLevel: Float = 0.0f
+    val subwooferLevel: Float = 0.0f,
+    val adjustStepDb: Float = 1.0f
 ) {
     fun bandsFor(mode: EqBandMode): List<Float> = when (mode) {
         EqBandMode.BANDS_3 -> bands3

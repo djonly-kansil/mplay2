@@ -9,6 +9,7 @@ import com.example.data.prefs.SettingsRepository
 import com.example.lyrics.EmbeddedLyricsReader
 import com.example.lyrics.LyricsRepository
 import com.example.player.PlaybackController
+import com.example.player.SystemVolumeController
 
 class MplayApplication : Application() {
 
@@ -28,6 +29,9 @@ class MplayApplication : Application() {
         private set
 
     lateinit var playbackController: PlaybackController
+        private set
+
+    lateinit var systemVolumeController: SystemVolumeController
         private set
 
     override fun onCreate() {
@@ -53,5 +57,6 @@ class MplayApplication : Application() {
             settingsRepository = settingsRepository
         )
         playbackController.initialize()
+        systemVolumeController = SystemVolumeController(this)
     }
 }

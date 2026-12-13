@@ -149,6 +149,35 @@ fun MplayAppScaffold(
     val isFullPlayerRoute = destination?.hasRoute<RouteNowPlaying>() == true ||
         destination?.hasRoute<RouteFullscreenLyrics>() == true
 
+    var lastBrowsingTab by remember { mutableStateOf<Any>(RouteHome) }
+
+    LaunchedEffect(destination) {
+        when {
+            destination?.hasRoute<RouteSongs>() == true -> lastBrowsingTab = RouteSongs
+            destination?.hasRoute<RouteAlbums>() == true ||
+                destination?.hasRoute<RouteAlbumDetail>() == true -> lastBrowsingTab = RouteAlbums
+            destination?.hasRoute<RouteEqualiser>() == true -> lastBrowsingTab = RouteEqualiser
+            destination?.hasRoute<RouteHome>() == true ||
+                destination?.hasRoute<RouteFolders>() == true ||
+                destination?.hasRoute<RouteFolderDetail>() == true ||
+                destination?.hasRoute<RouteArtists>() == true ||
+                destination?.hasRoute<RouteArtistDetail>() == true ||
+                destination?.hasRoute<RoutePlaylists>() == true ||
+                destination?.hasRoute<RoutePlaylistDetail>() == true ||
+                destination?.hasRoute<RouteFavorites>() == true -> lastBrowsingTab = RouteHome
+        }
+    }
+
+    fun navigateToTopLevelTab(route: Any) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     val bottomTabs = remember {
         listOf(
             BottomTabItem(RouteHome, R.string.nav_home, Icons.Rounded.Home),
@@ -185,11 +214,7 @@ fun MplayAppScaffold(
                     if (playerState.playback.currentSong != null) {
                         MiniPlayer(
                             playbackState = playerState.playback,
-                            onOpenNowPlaying = {
-                                navController.navigate(RouteNowPlaying) {
-                                    launchSingleTop = true
-                                }
-                            },
+                            onOpenNowPlaying = { navigateToTopLevelTab(RouteNowPlaying) },
                             onTogglePlayPause = playerViewModel::togglePlayPause,
                             onSkipNext = playerViewModel::skipNext
                         )
@@ -220,15 +245,7 @@ fun MplayAppScaffold(
                         val accent = MaterialTheme.colorScheme.primary
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateToTopLevelTab(tab.route) },
                             icon = {
                                 Icon(
                                     imageVector = tab.icon,
@@ -456,6 +473,8 @@ fun MplayAppScaffold(
                     onSetEnabled = settingsViewModel::setEqualizerEnabled,
                     onSelectMode = settingsViewModel::setEqualizerMode,
                     onBandGainChange = settingsViewModel::setEqualizerBandGain,
+                    onStepBandGain = settingsViewModel::stepEqualizerBandGain,
+                    onSetAdjustStep = settingsViewModel::setEqualizerAdjustStep,
                     onApplyPreset = settingsViewModel::applyEqualizerPreset,
                     onSetVolume = settingsViewModel::setEqualizerVolume,
                     onSetSubwoofer = settingsViewModel::setEqualizerSubwoofer,
@@ -481,14 +500,7 @@ fun MplayAppScaffold(
             composable<RouteNowPlaying> {
                 NowPlayingScreen(
                     uiState = playerState,
-                    onBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(RouteHome) {
-                                popUpTo(navController.graph.findStartDestination().id)
-                                launchSingleTop = true
-                            }
-                        }
-                    },
+                    onBack = { navigateToTopLevelTab(lastBrowsingTab) },
                     onOpenFullscreenLyrics = {
                         navController.navigate(RouteFullscreenLyrics) { launchSingleTop = true }
                     },

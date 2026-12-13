@@ -66,6 +66,7 @@ class SettingsRepository(private val context: Context) {
         val EQ_BANDS_31 = stringPreferencesKey("eq_bands_31")
         val EQ_VOLUME_LEVEL = floatPreferencesKey("eq_volume_level")
         val EQ_SUBWOOFER_LEVEL = floatPreferencesKey("eq_subwoofer_level")
+        val EQ_ADJUST_STEP_DB = floatPreferencesKey("eq_adjust_step_db")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data
@@ -119,7 +120,8 @@ class SettingsRepository(private val context: Context) {
                 bands10 = parseBandLevels(prefs[Keys.EQ_BANDS_10], 10),
                 bands31 = parseBandLevels(prefs[Keys.EQ_BANDS_31], 31),
                 volumeLevel = (prefs[Keys.EQ_VOLUME_LEVEL] ?: 1.0f).coerceIn(0f, 1f),
-                subwooferLevel = (prefs[Keys.EQ_SUBWOOFER_LEVEL] ?: 0.0f).coerceIn(0f, 1f)
+                subwooferLevel = (prefs[Keys.EQ_SUBWOOFER_LEVEL] ?: 0.0f).coerceIn(0f, 1f),
+                adjustStepDb = (prefs[Keys.EQ_ADJUST_STEP_DB] ?: 1.0f).coerceIn(MIN_ADJUST_STEP_DB, MAX_ADJUST_STEP_DB)
             )
         }
 
@@ -211,6 +213,24 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setEqualizerAdjustStep(stepDb: Float) {
+        context.settingsDataStore.edit {
+            it[Keys.EQ_ADJUST_STEP_DB] = roundToTenth(stepDb.coerceIn(MIN_ADJUST_STEP_DB, MAX_ADJUST_STEP_DB))
+        }
+    }
+
+    suspend fun stepEqualizerBandGain(mode: EqBandMode, bandIndex: Int, deltaDb: Float) {
+        val key = keyForMode(mode)
+        context.settingsDataStore.edit { prefs ->
+            val current = parseBandLevels(prefs[key], mode.bandCount).toMutableList()
+            if (bandIndex in current.indices) {
+                val stepped = roundToTenth((current[bandIndex] + deltaDb).coerceIn(MIN_EQ_DB, MAX_EQ_DB))
+                current[bandIndex] = stepped
+                prefs[key] = serializeBandLevels(current)
+            }
+        }
+    }
+
     private fun keyForMode(mode: EqBandMode): Preferences.Key<String> = when (mode) {
         EqBandMode.BANDS_3 -> Keys.EQ_BANDS_3
         EqBandMode.BANDS_10 -> Keys.EQ_BANDS_10
@@ -220,6 +240,10 @@ class SettingsRepository(private val context: Context) {
     companion object {
         const val MIN_EQ_DB = -15f
         const val MAX_EQ_DB = 15f
+        const val MIN_ADJUST_STEP_DB = 0.1f
+        const val MAX_ADJUST_STEP_DB = 15f
+
+        fun roundToTenth(value: Float): Float = kotlin.math.round(value * 10f) / 10f
 
         fun parseBandLevels(raw: String?, expectedSize: Int): List<Float> {
             if (raw.isNullOrBlank()) return List(expectedSize) { 0f }

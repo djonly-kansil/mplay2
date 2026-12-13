@@ -55,7 +55,7 @@ class PlaybackService : MediaSessionService() {
         if (settingsRepo != null) {
             eqCollectorJob = serviceScope.launch {
                 settingsRepo.equalizerFlow.collectLatest { eqSettings ->
-                    player.volume = eqSettings.volumeLevel.coerceIn(0f, 1f)
+                    player.volume = 1.0f
                     equalizerController.applySettings(eqSettings)
                 }
             }

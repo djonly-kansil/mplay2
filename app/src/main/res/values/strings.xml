@@ -110,8 +110,11 @@
     <string name="equaliser_reset_mode">Reset Mode</string>
     <string name="equaliser_reset_done">Level %1$s dikembalikan ke 0 dB</string>
     <string name="equaliser_presets_label">Preset Genre</string>
-    <string name="equaliser_volume">Volume</string>
+    <string name="equaliser_volume">Volume Sistem</string>
     <string name="equaliser_subwoofer">Subwoofer</string>
+    <string name="equaliser_adjust_step_label">Adjust - / +</string>
+    <string name="equaliser_adjust_step_subtitle">Atur nilai perubahan dB per klik tombol + / -</string>
+    <string name="equaliser_adjust_unit">dB</string>
     <string name="eq_preset_flat">Flat</string>
     <string name="eq_preset_pop">Pop</string>
     <string name="eq_preset_rock">Rock</string>
