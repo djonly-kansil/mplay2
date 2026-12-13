@@ -1,8 +1,16 @@
 package com.example.player
 
+import androidx.compose.runtime.Immutable
 import com.example.data.model.RepeatModeOption
 import com.example.data.model.Song
 
+@Immutable
+data class PlaybackProgress(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L
+)
+
+@Immutable
 data class PlaybackState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,

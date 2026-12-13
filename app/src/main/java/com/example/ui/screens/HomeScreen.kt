@@ -17,14 +17,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -39,8 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,7 +151,7 @@ fun HomeScreen(
                         .height(48.dp)
                         .testTag("home_shuffle_all")
                 ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.action_shuffle_all))
                 }
@@ -177,14 +173,28 @@ fun HomeScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickNavCard(
-                        icon = Icons.Rounded.Favorite,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = MplayGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
                         title = stringResource(R.string.home_favorites_shortcut),
                         subtitle = stringResource(R.string.songs_count_format, libraryState.favoriteSongs.size),
                         onClick = onNavigateFavorites,
                         modifier = Modifier.weight(1f)
                     )
                     QuickNavCard(
-                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_playlist_play),
+                                contentDescription = null,
+                                tint = MplayGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
                         title = stringResource(R.string.home_playlists_shortcut),
                         subtitle = "${libraryState.playlists.size}",
                         onClick = onNavigatePlaylists,
@@ -193,7 +203,14 @@ fun HomeScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickNavCard(
-                        icon = Icons.Rounded.Folder,
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_folder),
+                                contentDescription = null,
+                                tint = MplayGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
                         title = stringResource(R.string.nav_folders),
                         subtitle = stringResource(R.string.folders_count_format, libraryState.folders.size),
                         onClick = onNavigateFolders,
@@ -202,7 +219,14 @@ fun HomeScreen(
                             .testTag("home_folders_card")
                     )
                     QuickNavCard(
-                        icon = Icons.Rounded.Person,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = null,
+                                tint = MplayGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
                         title = stringResource(R.string.nav_artists),
                         subtitle = stringResource(R.string.artists_count_format, libraryState.artists.size),
                         onClick = onNavigateArtists,
@@ -233,6 +257,7 @@ fun HomeScreen(
                         ) {
                             AlbumArtImage(
                                 artUri = album.artUri,
+                                targetSizePx = 360,
                                 modifier = Modifier.size(136.dp),
                                 cornerRadius = 16.dp
                             )
@@ -282,7 +307,7 @@ fun HomeScreen(
 
 @Composable
 private fun QuickNavCard(
-    icon: ImageVector,
+    icon: @Composable () -> Unit,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -302,12 +327,7 @@ private fun QuickNavCard(
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MplayGold,
-                modifier = Modifier.size(22.dp)
-            )
+            icon()
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
@@ -340,7 +360,7 @@ fun EmptyLibraryCard(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Rounded.MusicNote,
+            painter = painterResource(R.drawable.ic_music_note),
             contentDescription = null,
             tint = MplayGold,
             modifier = Modifier.size(56.dp)

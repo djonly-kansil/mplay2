@@ -26,6 +26,32 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.player.PlaybackProgress
+import kotlinx.coroutines.flow.StateFlow
+
+@Composable
+fun LiveWaveformScrubber(
+    waveform: List<Float>,
+    progressFlow: StateFlow<PlaybackProgress>,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    barHeight: Dp = 44.dp,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+) {
+    val progress by progressFlow.collectAsStateWithLifecycle()
+    WaveformScrubber(
+        waveform = waveform,
+        positionMs = progress.positionMs,
+        durationMs = progress.durationMs,
+        onSeek = onSeek,
+        modifier = modifier,
+        barHeight = barHeight,
+        activeColor = activeColor,
+        inactiveColor = inactiveColor
+    )
+}
 
 @Composable
 fun WaveformScrubber(

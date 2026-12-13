@@ -30,15 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,26 +64,32 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.LyricLine
 import com.example.data.model.LyricsMode
 import com.example.data.model.Song
+import com.example.player.PlaybackProgress
 import com.example.ui.components.EditLyricsDialog
-import com.example.ui.components.WaveformScrubber
+import com.example.ui.components.LiveWaveformScrubber
 import com.example.ui.theme.MplayGold
 import com.example.ui.theme.MplayGoldBright
 import com.example.ui.viewmodel.PlayerUiState
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @Composable
 fun FullscreenLyricsScreen(
     uiState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
+    activeLyricIndexFlow: StateFlow<Int>,
     onClose: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -143,7 +142,7 @@ fun FullscreenLyricsScreen(
     val listState = rememberLazyListState()
     val song = uiState.playback.currentSong
     val doc = uiState.lyrics
-    val activeIndex = uiState.activeLyricIndex
+    val activeIndex by activeLyricIndexFlow.collectAsStateWithLifecycle()
 
     fun openLyricsEditor() {
         val currentSong = song ?: return
@@ -335,10 +334,9 @@ fun FullscreenLyricsScreen(
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                WaveformScrubber(
+                LiveWaveformScrubber(
                     waveform = uiState.playback.waveform,
-                    positionMs = uiState.playback.positionMs,
-                    durationMs = uiState.playback.durationMs,
+                    progressFlow = progressFlow,
                     onSeek = onSeek,
                     barHeight = 36.dp
                 )
@@ -372,7 +370,7 @@ fun FullscreenLyricsScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.Translate,
+                                painter = painterResource(R.drawable.ic_translate),
                                 contentDescription = "Toggle lyrics display mode",
                                 tint = if (modeButtonActive) {
                                     primaryAccent
@@ -391,7 +389,7 @@ fun FullscreenLyricsScreen(
                             .testTag("control_previous")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
+                            painter = painterResource(R.drawable.ic_skip_previous),
                             contentDescription = stringResource(R.string.cd_previous),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(32.dp)
@@ -417,18 +415,21 @@ fun FullscreenLyricsScreen(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = if (uiState.playback.isPlaying) {
-                                    Icons.Rounded.Pause
-                                } else {
-                                    Icons.Rounded.PlayArrow
-                                },
-                                contentDescription = stringResource(
-                                    if (uiState.playback.isPlaying) R.string.cd_pause else R.string.cd_play
-                                ),
-                                tint = Color(0xFF141106),
-                                modifier = Modifier.size(32.dp)
-                            )
+                            if (uiState.playback.isPlaying) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_pause),
+                                    contentDescription = stringResource(R.string.cd_pause),
+                                    tint = Color(0xFF141106),
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(R.string.cd_play),
+                                    tint = Color(0xFF141106),
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
                         }
                     }
 
@@ -439,7 +440,7 @@ fun FullscreenLyricsScreen(
                             .testTag("control_next")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.SkipNext,
+                            painter = painterResource(R.drawable.ic_skip_next),
                             contentDescription = stringResource(R.string.cd_next),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(32.dp)
@@ -456,7 +457,7 @@ fun FullscreenLyricsScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.MoreHoriz,
+                                painter = painterResource(R.drawable.ic_more_horiz),
                                 contentDescription = stringResource(R.string.cd_more_options),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
@@ -495,9 +496,10 @@ fun FullscreenLyricsScreen(
     editingLyricsInitial?.let { initialText ->
         val activeSong = song
         if (activeSong != null) {
+            val currentProgress by progressFlow.collectAsStateWithLifecycle()
             EditLyricsDialog(
                 initialLyrics = initialText,
-                currentPositionMs = uiState.playback.positionMs,
+                currentPositionMs = currentProgress.positionMs,
                 onDismiss = { editingLyricsInitial = null },
                 onSave = { updatedLyrics ->
                     onSaveEditedLyrics(activeSong, updatedLyrics)
@@ -597,7 +599,7 @@ private fun LyricsEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Rounded.Lyrics,
+            painter = painterResource(R.drawable.ic_lyrics),
             contentDescription = null,
             tint = MplayGold.copy(alpha = 0.75f),
             modifier = Modifier.size(56.dp)
@@ -629,7 +631,7 @@ private fun LyricsEmptyState(
                     .testTag("pick_lrc_empty_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.FolderOpen,
+                    painter = painterResource(R.drawable.ic_folder_open),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -786,7 +788,7 @@ private fun LyricsOptionsBottomSheet(
                         .weight(1f)
                         .testTag("lyrics_sheet_pick_button")
                 ) {
-                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_folder_open), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.lyrics_pick_lrc))
                 }

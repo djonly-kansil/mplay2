@@ -18,19 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,15 +48,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.RepeatModeOption
+import com.example.player.PlaybackProgress
 import com.example.ui.components.AlbumArtImage
-import com.example.ui.components.WaveformScrubber
+import com.example.ui.components.LiveWaveformScrubber
 import com.example.ui.theme.MplayGold
 import com.example.ui.theme.MplayGoldBright
 import com.example.ui.viewmodel.PlayerUiState
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun NowPlayingScreen(
     uiState: PlayerUiState,
+    progressFlow: StateFlow<PlaybackProgress>,
     onBack: () -> Unit,
     onOpenFullscreenLyrics: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -162,7 +158,7 @@ fun NowPlayingScreen(
                             .testTag("now_playing_queue_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                            painter = painterResource(R.drawable.ic_queue_music),
                             contentDescription = stringResource(R.string.cd_queue),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -172,6 +168,8 @@ fun NowPlayingScreen(
                 // Album Art
                 AlbumArtImage(
                     artUri = song.albumArtUri,
+                    targetSizePx = 720,
+                    enableCrossfade = true,
                     modifier = Modifier
                         .size(artSize)
                         .padding(vertical = 4.dp),
@@ -228,7 +226,7 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_more")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.MoreHoriz,
+                                painter = painterResource(R.drawable.ic_more_horiz),
                                 contentDescription = stringResource(R.string.cd_more_options),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -246,10 +244,9 @@ fun NowPlayingScreen(
                 }
 
                 // Waveform Scrubber
-                WaveformScrubber(
+                LiveWaveformScrubber(
                     waveform = uiState.playback.waveform,
-                    positionMs = uiState.playback.positionMs,
-                    durationMs = uiState.playback.durationMs,
+                    progressFlow = progressFlow,
                     onSeek = onSeek,
                     barHeight = 46.dp
                 )
@@ -319,7 +316,7 @@ fun PlayerTransportControls(
                 .testTag("control_shuffle")
         ) {
             Icon(
-                imageVector = Icons.Rounded.Shuffle,
+                painter = painterResource(R.drawable.ic_shuffle),
                 contentDescription = stringResource(R.string.cd_shuffle),
                 tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -332,7 +329,7 @@ fun PlayerTransportControls(
                 .testTag("control_previous")
         ) {
             Icon(
-                imageVector = Icons.Rounded.SkipPrevious,
+                painter = painterResource(R.drawable.ic_skip_previous),
                 contentDescription = stringResource(R.string.cd_previous),
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(32.dp)
@@ -358,14 +355,21 @@ fun PlayerTransportControls(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(
-                        if (isPlaying) R.string.cd_pause else R.string.cd_play
-                    ),
-                    tint = Color(0xFF141106),
-                    modifier = Modifier.size(34.dp)
-                )
+                if (isPlaying) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pause),
+                        contentDescription = stringResource(R.string.cd_pause),
+                        tint = Color(0xFF141106),
+                        modifier = Modifier.size(34.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.cd_play),
+                        tint = Color(0xFF141106),
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
             }
         }
 
@@ -376,7 +380,7 @@ fun PlayerTransportControls(
                 .testTag("control_next")
         ) {
             Icon(
-                imageVector = Icons.Rounded.SkipNext,
+                painter = painterResource(R.drawable.ic_skip_next),
                 contentDescription = stringResource(R.string.cd_next),
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(32.dp)
@@ -390,11 +394,13 @@ fun PlayerTransportControls(
                 .testTag("control_repeat")
         ) {
             Icon(
-                imageVector = if (repeatMode == RepeatModeOption.ONE) {
-                    Icons.Rounded.RepeatOne
-                } else {
-                    Icons.Rounded.Repeat
-                },
+                painter = painterResource(
+                    if (repeatMode == RepeatModeOption.ONE) {
+                        R.drawable.ic_repeat_one
+                    } else {
+                        R.drawable.ic_repeat
+                    }
+                ),
                 contentDescription = stringResource(R.string.cd_repeat),
                 tint = if (repeatMode == RepeatModeOption.OFF) {
                     MaterialTheme.colorScheme.onSurfaceVariant

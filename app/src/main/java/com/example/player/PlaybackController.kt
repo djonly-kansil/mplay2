@@ -35,16 +35,25 @@ class PlaybackController(
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
+    private val _progress = MutableStateFlow(PlaybackProgress())
+    val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var positionJob: Job? = null
     private var lastSavedPositionTick = 0L
     private var songCatalogById: Map<Long, Song> = emptyMap()
     private var hasAttemptedRestore = false
+    private var isUiActive = true
+    private var highPrecisionProgress = false
+    private val waveformCache = object : LinkedHashMap<Long, List<Float>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, List<Float>>?): Boolean =
+            size > 16
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            syncFromController()
+            syncFromController(rebuildQueue = false)
             if (isPlaying) {
                 startPositionTicker()
             } else {
@@ -54,26 +63,26 @@ class PlaybackController(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            syncFromController()
+            syncFromController(rebuildQueue = false)
             persistCurrentPosition()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            syncFromController()
+            syncFromController(rebuildQueue = false)
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-            syncFromController()
+            syncFromController(rebuildQueue = false)
             persistModes()
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
-            syncFromController()
+            syncFromController(rebuildQueue = false)
             persistModes()
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            syncFromController()
+            syncFromController(rebuildQueue = true)
         }
     }
 
@@ -97,7 +106,7 @@ class PlaybackController(
                             RepeatModeOption.ALL -> Player.REPEAT_MODE_ALL
                         }
                     }
-                    syncFromController()
+                    syncFromController(rebuildQueue = true)
                     tryRestoreLastSession()
                     if (mediaController.isPlaying) {
                         startPositionTicker()
@@ -107,10 +116,34 @@ class PlaybackController(
         }, ContextCompat.getMainExecutor(context))
     }
 
+    fun setUiActive(active: Boolean) {
+        if (isUiActive == active) return
+        isUiActive = active
+        if (active) {
+            val mediaController = controller
+            if (mediaController != null) {
+                val pos = mediaController.currentPosition.coerceAtLeast(0L)
+                val dur = mediaController.duration.takeIf { it > 0L }
+                    ?: (_state.value.currentSong?.durationMs ?: 0L)
+                _progress.value = PlaybackProgress(pos, dur)
+                if (mediaController.isPlaying) {
+                    startPositionTicker()
+                }
+            }
+        } else {
+            stopPositionTicker()
+            persistCurrentPosition()
+        }
+    }
+
+    fun setHighPrecisionProgress(highPrecision: Boolean) {
+        highPrecisionProgress = highPrecision
+    }
+
     fun updateCatalog(songs: List<Song>) {
         songCatalogById = songs.associateBy { it.id }
         tryRestoreLastSession()
-        syncFromController()
+        syncFromController(rebuildQueue = true)
     }
 
     private fun tryRestoreLastSession() {
@@ -131,7 +164,7 @@ class PlaybackController(
             )
             mediaController.prepare()
             mediaController.pause()
-            syncFromController()
+            syncFromController(rebuildQueue = true)
         }
     }
 
@@ -142,7 +175,7 @@ class PlaybackController(
         mediaController.setMediaItems(songs.map { it.toMediaItem() }, safeIndex, 0L)
         mediaController.prepare()
         mediaController.play()
-        syncFromController()
+        syncFromController(rebuildQueue = true)
     }
 
     fun togglePlayPause() {
@@ -159,9 +192,12 @@ class PlaybackController(
 
     fun seekTo(positionMs: Long) {
         val mediaController = controller ?: return
-        val clamped = positionMs.coerceIn(0L, mediaController.duration.coerceAtLeast(0L))
+        val dur = mediaController.duration.takeIf { it > 0L }
+            ?: (_state.value.currentSong?.durationMs ?: 0L)
+        val clamped = positionMs.coerceIn(0L, dur.coerceAtLeast(0L))
         mediaController.seekTo(clamped)
-        _state.update { it.copy(positionMs = clamped) }
+        _progress.value = PlaybackProgress(clamped, dur)
+        _state.update { it.copy(positionMs = clamped, durationMs = dur) }
         persistCurrentPosition()
     }
 
@@ -268,19 +304,19 @@ class PlaybackController(
 
     private fun startPositionTicker() {
         positionJob?.cancel()
+        if (!isUiActive) return
         positionJob = scope.launch {
-            while (isActive) {
+            while (isActive && isUiActive) {
                 val mediaController = controller ?: break
                 val pos = mediaController.currentPosition.coerceAtLeast(0L)
-                val dur = mediaController.duration.coerceAtLeast(
-                    _state.value.currentSong?.durationMs ?: 0L
-                )
-                _state.update { it.copy(positionMs = pos, durationMs = dur) }
-                if (pos - lastSavedPositionTick >= 5_000L || pos < lastSavedPositionTick) {
+                val dur = mediaController.duration.takeIf { it > 0L }
+                    ?: (_state.value.currentSong?.durationMs ?: 0L)
+                _progress.value = PlaybackProgress(positionMs = pos, durationMs = dur)
+                if (pos - lastSavedPositionTick >= 10_000L || pos < lastSavedPositionTick) {
                     lastSavedPositionTick = pos
                     persistCurrentPosition()
                 }
-                delay(100L)
+                delay(if (highPrecisionProgress) 200L else 450L)
             }
         }
     }
@@ -290,32 +326,39 @@ class PlaybackController(
         positionJob = null
     }
 
-    private fun syncFromController() {
+    private fun syncFromController(rebuildQueue: Boolean = true) {
         val mediaController = controller ?: return
-        val queue = buildList {
-            for (i in 0 until mediaController.mediaItemCount) {
-                val item = mediaController.getMediaItemAt(i)
-                val id = item.mediaId.toLongOrNull()
-                val song = id?.let { songCatalogById[it] } ?: item.toFallbackSong()
-                add(song)
+        val existingQueue = _state.value.queue
+        val queue = if (!rebuildQueue && existingQueue.size == mediaController.mediaItemCount) {
+            existingQueue
+        } else {
+            buildList {
+                for (i in 0 until mediaController.mediaItemCount) {
+                    val item = mediaController.getMediaItemAt(i)
+                    val id = item.mediaId.toLongOrNull()
+                    val song = id?.let { songCatalogById[it] } ?: item.toFallbackSong()
+                    add(song)
+                }
             }
         }
         val currentIdx = mediaController.currentMediaItemIndex.takeIf { it in queue.indices } ?: -1
         val currentSong = queue.getOrNull(currentIdx)
+        val pos = mediaController.currentPosition.coerceAtLeast(0L)
         val duration = mediaController.duration.takeIf { it > 0L } ?: (currentSong?.durationMs ?: 0L)
         val waveform = currentSong?.let { song ->
             if (_state.value.currentSong?.id == song.id && _state.value.waveform.isNotEmpty()) {
                 _state.value.waveform
             } else {
-                WaveformGenerator.generateForSong(song)
+                waveformCache.getOrPut(song.id) { WaveformGenerator.generateForSong(song) }
             }
         } ?: emptyList()
 
+        _progress.value = PlaybackProgress(positionMs = pos, durationMs = duration)
         _state.update {
             it.copy(
                 currentSong = currentSong,
                 isPlaying = mediaController.isPlaying,
-                positionMs = mediaController.currentPosition.coerceAtLeast(0L),
+                positionMs = pos,
                 durationMs = duration,
                 shuffleEnabled = mediaController.shuffleModeEnabled,
                 repeatMode = when (mediaController.repeatMode) {
@@ -333,7 +376,7 @@ class PlaybackController(
 
     private fun persistCurrentPosition() {
         val songId = _state.value.currentSong?.id ?: return
-        val pos = _state.value.positionMs
+        val pos = _progress.value.positionMs
         scope.launch {
             settingsRepository.savePlaybackPosition(songId, pos)
         }

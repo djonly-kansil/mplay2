@@ -15,18 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -269,7 +264,7 @@ fun EditLyricsDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = MplayGold)
+                    Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, modifier = Modifier.size(16.dp), tint = MplayGold)
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.lyrics_insert_timestamp, currentTag),
@@ -390,7 +385,7 @@ fun SongOptionsSheet(
             SheetActionRow(
                 icon = {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        painter = painterResource(R.drawable.ic_queue_music),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -422,7 +417,7 @@ fun SongOptionsSheet(
                 SheetActionRow(
                     icon = {
                         Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
+                            painter = painterResource(R.drawable.ic_delete_outline),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -438,7 +433,7 @@ fun SongOptionsSheet(
             SheetActionRow(
                 icon = {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteForever,
+                        painter = painterResource(R.drawable.ic_delete_forever),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -475,7 +470,7 @@ fun SongOptionsSheet(
                 SheetActionRow(
                     icon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            painter = painterResource(R.drawable.ic_playlist_add),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -570,7 +565,7 @@ fun QueueBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.MusicNote,
+                                painter = painterResource(R.drawable.ic_music_note),
                                 contentDescription = null,
                                 tint = if (isCurrent) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
@@ -613,7 +608,7 @@ fun QueueBottomSheet(
                             if (playbackState.queue.size > 1) {
                                 IconButton(onClick = { onRemoveItem(index) }) {
                                     Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        painter = painterResource(R.drawable.ic_delete_outline),
                                         contentDescription = stringResource(R.string.action_delete),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

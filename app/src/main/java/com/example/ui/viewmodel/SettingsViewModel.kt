@@ -14,12 +14,14 @@ import com.example.data.model.SortOption
 import com.example.data.prefs.AppSettings
 import com.example.data.prefs.SettingsRepository
 import com.example.player.SystemVolumeController
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val equalizer: EqualizerSettings = EqualizerSettings(),
@@ -33,6 +35,13 @@ class SettingsViewModel(
     private val libraryRepository: MusicLibraryRepository,
     private val systemVolumeController: SystemVolumeController
 ) : ViewModel() {
+
+    val themeStyle: StateFlow<DarkThemeStyle> = settingsRepository.darkThemeStyleFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = DarkThemeStyle.CHARCOAL
+        )
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settingsFlow,
@@ -91,7 +100,7 @@ class SettingsViewModel(
     }
 
     fun setEqualizerBandGain(mode: EqBandMode, bandIndex: Int, gainDb: Float) {
-        viewModelScope.launch { settingsRepository.setEqualizerBandGain(mode, bandIndex, gainDb) }
+        settingsRepository.setEqualizerBandGainLive(mode, bandIndex, gainDb)
     }
 
     fun stepEqualizerBandGain(mode: EqBandMode, bandIndex: Int, deltaDb: Float) {
@@ -115,7 +124,7 @@ class SettingsViewModel(
     }
 
     fun setEqualizerSubwoofer(level: Float) {
-        viewModelScope.launch { settingsRepository.setEqualizerSubwoofer(level) }
+        settingsRepository.setEqualizerSubwooferLive(level)
     }
 
     fun refreshLibrary() {

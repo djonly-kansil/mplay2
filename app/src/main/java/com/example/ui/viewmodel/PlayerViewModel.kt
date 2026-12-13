@@ -18,7 +18,9 @@ import com.example.data.prefs.AppSettings
 import com.example.data.prefs.SettingsRepository
 import com.example.lyrics.LrcParser
 import com.example.lyrics.LyricsRepository
+import androidx.compose.runtime.Immutable
 import com.example.player.PlaybackController
+import com.example.player.PlaybackProgress
 import com.example.player.PlaybackState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,11 +60,11 @@ sealed interface PendingTagWriteAction {
     ) : PendingTagWriteAction
 }
 
+@Immutable
 data class PlayerUiState(
     val playback: PlaybackState = PlaybackState(),
     val lyrics: LyricsDocument = LyricsDocument(source = LyricsSource.NONE),
     val lyricsMode: LyricsMode = LyricsMode.SYNCHRONIZED,
-    val activeLyricIndex: Int = -1,
     val showSecondaryLine: Boolean = true,
     val isLoadingLyrics: Boolean = false,
     val isCurrentFavorite: Boolean = false,
@@ -114,6 +116,26 @@ class PlayerViewModel(
         }
     }
 
+    val progressState: StateFlow<PlaybackProgress> = playbackController.progress
+
+    val activeLyricIndex: StateFlow<Int> = combine(
+        playbackController.progress,
+        _lyrics,
+        _lyricsMode
+    ) { progress, doc, mode ->
+        val effectiveMode = if (doc.hasTimestamps) mode else LyricsMode.STATIC
+        if (effectiveMode == LyricsMode.SYNCHRONIZED) {
+            LrcParser.findActiveLineIndex(doc, progress.positionMs)
+        } else {
+            -1
+        }
+    }.distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = -1
+        )
+
     val uiState: StateFlow<PlayerUiState> = combine(
         playbackController.state,
         _lyrics,
@@ -139,18 +161,12 @@ class PlayerViewModel(
         val savingTag = values[9] as Boolean
 
         val effectiveMode = if (doc.hasTimestamps) mode else LyricsMode.STATIC
-        val activeIdx = if (effectiveMode == LyricsMode.SYNCHRONIZED) {
-            LrcParser.findActiveLineIndex(doc, playback.positionMs)
-        } else {
-            -1
-        }
         val isFav = playback.currentSong?.id?.let { it in favIds } ?: false
 
         PlayerUiState(
             playback = playback,
             lyrics = doc,
             lyricsMode = effectiveMode,
-            activeLyricIndex = activeIdx,
             showSecondaryLine = showSecondary,
             isLoadingLyrics = loading,
             isCurrentFavorite = isFav,
@@ -164,6 +180,10 @@ class PlayerViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = PlayerUiState()
     )
+
+    fun setHighPrecisionProgress(highPrecision: Boolean) {
+        playbackController.setHighPrecisionProgress(highPrecision)
+    }
 
     private suspend fun loadLyrics(song: Song) {
         _isLoadingLyrics.value = true

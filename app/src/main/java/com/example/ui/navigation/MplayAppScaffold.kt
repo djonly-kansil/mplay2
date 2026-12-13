@@ -23,14 +23,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,10 +92,15 @@ import com.example.ui.viewmodel.PlayerViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 
+private sealed interface TabIcon {
+    data class Vector(val imageVector: ImageVector) : TabIcon
+    data class Drawable(@DrawableRes val resId: Int) : TabIcon
+}
+
 private data class BottomTabItem(
     val route: Any,
     val labelRes: Int,
-    val icon: ImageVector
+    val icon: TabIcon
 )
 
 @Composable
@@ -112,7 +115,6 @@ fun MplayAppScaffold(
 
     val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
     val playerState by playerViewModel.uiState.collectAsStateWithLifecycle()
-    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -149,6 +151,10 @@ fun MplayAppScaffold(
     val isFullPlayerRoute = destination?.hasRoute<RouteNowPlaying>() == true ||
         destination?.hasRoute<RouteFullscreenLyrics>() == true
 
+    LaunchedEffect(isFullPlayerRoute) {
+        playerViewModel.setHighPrecisionProgress(isFullPlayerRoute)
+    }
+
     var lastBrowsingTab by remember { mutableStateOf<Any>(RouteHome) }
 
     LaunchedEffect(destination) {
@@ -180,11 +186,11 @@ fun MplayAppScaffold(
 
     val bottomTabs = remember {
         listOf(
-            BottomTabItem(RouteHome, R.string.nav_home, Icons.Rounded.Home),
-            BottomTabItem(RouteSongs, R.string.nav_songs, Icons.Rounded.MusicNote),
-            BottomTabItem(RouteNowPlaying, R.string.nav_main, Icons.Rounded.PlayCircle),
-            BottomTabItem(RouteAlbums, R.string.nav_albums, Icons.Rounded.Album),
-            BottomTabItem(RouteEqualiser, R.string.nav_equaliser, Icons.Rounded.GraphicEq)
+            BottomTabItem(RouteHome, R.string.nav_home, TabIcon.Vector(Icons.Rounded.Home)),
+            BottomTabItem(RouteSongs, R.string.nav_songs, TabIcon.Drawable(R.drawable.ic_music_note)),
+            BottomTabItem(RouteNowPlaying, R.string.nav_main, TabIcon.Drawable(R.drawable.ic_play_circle)),
+            BottomTabItem(RouteAlbums, R.string.nav_albums, TabIcon.Drawable(R.drawable.ic_album)),
+            BottomTabItem(RouteEqualiser, R.string.nav_equaliser, TabIcon.Drawable(R.drawable.ic_graphic_eq))
         )
     }
 
@@ -214,6 +220,7 @@ fun MplayAppScaffold(
                     if (playerState.playback.currentSong != null) {
                         MiniPlayer(
                             playbackState = playerState.playback,
+                            progressFlow = playerViewModel.progressState,
                             onOpenNowPlaying = { navigateToTopLevelTab(RouteNowPlaying) },
                             onTogglePlayPause = playerViewModel::togglePlayPause,
                             onSkipNext = playerViewModel::skipNext
@@ -247,10 +254,17 @@ fun MplayAppScaffold(
                             selected = selected,
                             onClick = { navigateToTopLevelTab(tab.route) },
                             icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = stringResource(tab.labelRes)
-                                )
+                                val label = stringResource(tab.labelRes)
+                                when (val tabIcon = tab.icon) {
+                                    is TabIcon.Vector -> Icon(
+                                        imageVector = tabIcon.imageVector,
+                                        contentDescription = label
+                                    )
+                                    is TabIcon.Drawable -> Icon(
+                                        painter = painterResource(tabIcon.resId),
+                                        contentDescription = label
+                                    )
+                                }
                             },
                             label = {
                                 Text(
@@ -468,6 +482,7 @@ fun MplayAppScaffold(
             }
 
             composable<RouteEqualiser> {
+                val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 EqualiserScreen(
                     equalizer = settingsState.equalizer,
                     onSetEnabled = settingsViewModel::setEqualizerEnabled,
@@ -483,6 +498,7 @@ fun MplayAppScaffold(
             }
 
             composable<RouteSettings> {
+                val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     uiState = settingsState,
                     onBack = { navController.popBackStack() },
@@ -500,6 +516,7 @@ fun MplayAppScaffold(
             composable<RouteNowPlaying> {
                 NowPlayingScreen(
                     uiState = playerState,
+                    progressFlow = playerViewModel.progressState,
                     onBack = { navigateToTopLevelTab(lastBrowsingTab) },
                     onOpenFullscreenLyrics = {
                         navController.navigate(RouteFullscreenLyrics) { launchSingleTop = true }
@@ -527,6 +544,8 @@ fun MplayAppScaffold(
                 val tagWriteFailedMsg = stringResource(R.string.tag_write_failed_toast)
                 FullscreenLyricsScreen(
                     uiState = playerState,
+                    progressFlow = playerViewModel.progressState,
+                    activeLyricIndexFlow = playerViewModel.activeLyricIndex,
                     onClose = { navController.popBackStack() },
                     onTogglePlayPause = playerViewModel::togglePlayPause,
                     onSeek = playerViewModel::seekTo,

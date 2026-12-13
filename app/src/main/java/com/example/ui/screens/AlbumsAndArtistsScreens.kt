@@ -27,8 +27,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,6 +125,7 @@ fun AlbumsScreen(
                             Box {
                                 AlbumArtImage(
                                     artUri = album.artUri,
+                                    targetSizePx = 360,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(1f),
@@ -140,16 +140,21 @@ fun AlbumsScreen(
                                             .padding(6.dp)
                                             .size(28.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = if (isMarked) {
-                                                Icons.Rounded.CheckCircle
-                                            } else {
-                                                Icons.Rounded.RadioButtonUnchecked
-                                            },
-                                            contentDescription = stringResource(R.string.action_mark),
-                                            tint = if (isMarked) MplayGold else Color.White,
-                                            modifier = Modifier.padding(2.dp)
-                                        )
+                                        if (isMarked) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = stringResource(R.string.action_mark),
+                                                tint = MplayGold,
+                                                modifier = Modifier.padding(2.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_radio_button_unchecked),
+                                                contentDescription = stringResource(R.string.action_mark),
+                                                tint = Color.White,
+                                                modifier = Modifier.padding(2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -307,6 +312,8 @@ fun CollectionSongsDetailScreen(
                     if (artUri != null) {
                         AlbumArtImage(
                             artUri = artUri,
+                            targetSizePx = 420,
+                            enableCrossfade = true,
                             modifier = Modifier.size(168.dp),
                             cornerRadius = 18.dp
                         )
@@ -345,7 +352,7 @@ fun CollectionSongsDetailScreen(
                                 onClick = { onShuffleAll(songs) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                                Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.action_shuffle_all))
                             }

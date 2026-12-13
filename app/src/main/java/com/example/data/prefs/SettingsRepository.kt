@@ -17,15 +17,26 @@ import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricsMode
 import com.example.data.model.RepeatModeOption
 import com.example.data.model.SortOption
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.io.IOException
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "mplay_settings"
 )
 
+@androidx.compose.runtime.Immutable
 data class AppSettings(
     val defaultLyricsMode: LyricsMode = LyricsMode.SYNCHRONIZED,
     val lyricsFontSizeSp: Float = 21f,
@@ -36,6 +47,7 @@ data class AppSettings(
     val defaultSortOption: SortOption = SortOption.TITLE
 )
 
+@androidx.compose.runtime.Immutable
 data class PlaybackResumeState(
     val lastSongId: Long = -1L,
     val lastPositionMs: Long = 0L,
@@ -44,6 +56,11 @@ data class PlaybackResumeState(
 )
 
 class SettingsRepository(private val context: Context) {
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val liveEqualizerOverride = MutableStateFlow<EqualizerSettings?>(null)
+    private var bandPersistJob: Job? = null
+    private var subwooferPersistJob: Job? = null
 
     private object Keys {
         val DEFAULT_LYRICS_MODE = stringPreferencesKey("default_lyrics_mode")
@@ -69,6 +86,17 @@ class SettingsRepository(private val context: Context) {
         val EQ_ADJUST_STEP_DB = floatPreferencesKey("eq_adjust_step_db")
     }
 
+    val darkThemeStyleFlow: Flow<DarkThemeStyle> = context.settingsDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { prefs ->
+            prefs[Keys.DARK_THEME_STYLE]
+                ?.let { runCatching { DarkThemeStyle.valueOf(it) }.getOrNull() }
+                ?: DarkThemeStyle.CHARCOAL
+        }
+        .distinctUntilChanged()
+
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
@@ -90,6 +118,7 @@ class SettingsRepository(private val context: Context) {
                     ?: SortOption.TITLE
             )
         }
+        .distinctUntilChanged()
 
     val resumeStateFlow: Flow<PlaybackResumeState> = context.settingsDataStore.data
         .catch { exception ->
@@ -105,8 +134,9 @@ class SettingsRepository(private val context: Context) {
                     ?: RepeatModeOption.OFF
             )
         }
+        .distinctUntilChanged()
 
-    val equalizerFlow: Flow<EqualizerSettings> = context.settingsDataStore.data
+    private val storedEqualizerFlow: Flow<EqualizerSettings> = context.settingsDataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
@@ -124,6 +154,14 @@ class SettingsRepository(private val context: Context) {
                 adjustStepDb = (prefs[Keys.EQ_ADJUST_STEP_DB] ?: 1.0f).coerceIn(MIN_ADJUST_STEP_DB, MAX_ADJUST_STEP_DB)
             )
         }
+        .distinctUntilChanged()
+
+    val equalizerFlow: Flow<EqualizerSettings> = combine(
+        storedEqualizerFlow,
+        liveEqualizerOverride
+    ) { stored, live ->
+        live ?: stored
+    }.distinctUntilChanged()
 
     suspend fun setDefaultLyricsMode(mode: LyricsMode) {
         context.settingsDataStore.edit { it[Keys.DEFAULT_LYRICS_MODE] = mode.name }
@@ -168,14 +206,46 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setEqualizerEnabled(enabled: Boolean) {
+        liveEqualizerOverride.value = liveEqualizerOverride.value?.copy(isEnabled = enabled)
         context.settingsDataStore.edit { it[Keys.EQ_ENABLED] = enabled }
+        liveEqualizerOverride.value = null
     }
 
     suspend fun setEqualizerMode(mode: EqBandMode) {
+        liveEqualizerOverride.value = liveEqualizerOverride.value?.copy(activeMode = mode)
         context.settingsDataStore.edit { it[Keys.EQ_BAND_MODE] = mode.name }
+        liveEqualizerOverride.value = null
+    }
+
+    fun setEqualizerBandGainLive(mode: EqBandMode, bandIndex: Int, gainDb: Float) {
+        val clamped = gainDb.coerceIn(MIN_EQ_DB, MAX_EQ_DB)
+        ioScope.launch {
+            val base = liveEqualizerOverride.value ?: storedEqualizerFlow.first()
+            val updatedList = base.bandsFor(mode).toMutableList()
+            if (bandIndex !in updatedList.indices) return@launch
+            updatedList[bandIndex] = clamped
+            val updated = when (mode) {
+                EqBandMode.BANDS_3 -> base.copy(bands3 = updatedList)
+                EqBandMode.BANDS_10 -> base.copy(bands10 = updatedList)
+                EqBandMode.BANDS_31 -> base.copy(bands31 = updatedList)
+            }
+            liveEqualizerOverride.value = updated
+            bandPersistJob?.cancel()
+            bandPersistJob = ioScope.launch {
+                delay(180L)
+                val key = keyForMode(mode)
+                val latest = (liveEqualizerOverride.value ?: updated).bandsFor(mode)
+                context.settingsDataStore.edit { prefs ->
+                    prefs[key] = serializeBandLevels(latest)
+                }
+                liveEqualizerOverride.value = null
+            }
+        }
     }
 
     suspend fun setEqualizerBandGain(mode: EqBandMode, bandIndex: Int, gainDb: Float) {
+        bandPersistJob?.cancel()
+        liveEqualizerOverride.value = null
         val key = keyForMode(mode)
         context.settingsDataStore.edit { prefs ->
             val current = parseBandLevels(prefs[key], mode.bandCount).toMutableList()
@@ -187,6 +257,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun resetEqualizerMode(mode: EqBandMode) {
+        bandPersistJob?.cancel()
+        liveEqualizerOverride.value = null
         val key = keyForMode(mode)
         context.settingsDataStore.edit { prefs ->
             prefs[key] = serializeBandLevels(List(mode.bandCount) { 0f })
@@ -194,6 +266,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun applyEqualizerPreset(mode: EqBandMode, preset: EqGenrePreset) {
+        bandPersistJob?.cancel()
+        liveEqualizerOverride.value = null
         val key = keyForMode(mode)
         val gains = preset.gainsForMode(mode)
         context.settingsDataStore.edit { prefs ->
@@ -207,7 +281,27 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    fun setEqualizerSubwooferLive(level: Float) {
+        val clamped = level.coerceIn(0f, 1f)
+        ioScope.launch {
+            val base = liveEqualizerOverride.value ?: storedEqualizerFlow.first()
+            val updated = base.copy(subwooferLevel = clamped)
+            liveEqualizerOverride.value = updated
+            subwooferPersistJob?.cancel()
+            subwooferPersistJob = ioScope.launch {
+                delay(180L)
+                val latestLevel = (liveEqualizerOverride.value ?: updated).subwooferLevel
+                context.settingsDataStore.edit {
+                    it[Keys.EQ_SUBWOOFER_LEVEL] = latestLevel.coerceIn(0f, 1f)
+                }
+                liveEqualizerOverride.value = null
+            }
+        }
+    }
+
     suspend fun setEqualizerSubwoofer(level: Float) {
+        subwooferPersistJob?.cancel()
+        liveEqualizerOverride.value = null
         context.settingsDataStore.edit {
             it[Keys.EQ_SUBWOOFER_LEVEL] = level.coerceIn(0f, 1f)
         }
@@ -220,6 +314,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun stepEqualizerBandGain(mode: EqBandMode, bandIndex: Int, deltaDb: Float) {
+        bandPersistJob?.cancel()
+        liveEqualizerOverride.value = null
         val key = keyForMode(mode)
         context.settingsDataStore.edit { prefs ->
             val current = parseBandLevels(prefs[key], mode.bandCount).toMutableList()

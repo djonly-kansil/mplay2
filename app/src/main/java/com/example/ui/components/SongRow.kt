@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,11 +86,19 @@ fun SongRow(
                 onClick = onClick,
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    imageVector = if (isMarked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = stringResource(R.string.action_mark),
-                    tint = if (isMarked) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (isMarked) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = stringResource(R.string.action_mark),
+                        tint = primaryAccent
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_radio_button_unchecked),
+                        contentDescription = stringResource(R.string.action_mark),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         } else {
             IconButton(

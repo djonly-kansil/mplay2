@@ -151,7 +151,7 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.PASSWORD }}
-        run: gradle :app:assembleRelease --stacktrace
+        run: gradle :app:assembleRelease -PsplitApks=true --stacktrace
 
       - name: Upload Release APK Artifact
         if: steps.check_secrets.outputs.enabled == 'true'

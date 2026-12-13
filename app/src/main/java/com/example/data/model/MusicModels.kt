@@ -1,7 +1,9 @@
 package com.example.data.model
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
+@Immutable
 data class Song(
     val id: Long,
     val contentUri: Uri,
@@ -19,6 +21,7 @@ data class Song(
     val filePath: String = ""
 )
 
+@Immutable
 data class Album(
     val id: Long,
     val title: String,
@@ -29,6 +32,7 @@ data class Album(
     val songCount: Int get() = songs.size
 }
 
+@Immutable
 data class Artist(
     val name: String,
     val songs: List<Song>,
@@ -37,6 +41,7 @@ data class Artist(
     val songCount: Int get() = songs.size
 }
 
+@Immutable
 data class MusicFolder(
     val path: String,
     val name: String,
@@ -51,6 +56,7 @@ enum class EqBandMode(val bandCount: Int) {
     BANDS_31(31)
 }
 
+@Immutable
 data class EqualizerSettings(
     val isEnabled: Boolean = false,
     val activeMode: EqBandMode = EqBandMode.BANDS_10,

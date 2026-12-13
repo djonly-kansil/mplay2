@@ -24,11 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Speaker
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -60,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -137,7 +134,7 @@ fun EqualiserScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Rounded.GraphicEq,
+                    painter = painterResource(R.drawable.ic_graphic_eq),
                     contentDescription = null,
                     tint = primaryAccent,
                     modifier = Modifier.size(28.dp)
@@ -162,7 +159,7 @@ fun EqualiserScreen(
                     .testTag("equaliser_reset_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.RestartAlt,
+                    painter = painterResource(R.drawable.ic_restart_alt),
                     contentDescription = stringResource(R.string.equaliser_reset_mode),
                     tint = primaryAccent
                 )
@@ -499,7 +496,7 @@ fun EqualiserScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HorizontalAudioControlRow(
-                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                    iconRes = R.drawable.ic_volume_up,
                     label = stringResource(R.string.equaliser_volume),
                     value = equalizer.volumeLevel,
                     onValueChange = onSetVolume,
@@ -507,7 +504,7 @@ fun EqualiserScreen(
                     testTag = "equaliser_volume_slider"
                 )
                 HorizontalAudioControlRow(
-                    icon = Icons.Rounded.Speaker,
+                    iconRes = R.drawable.ic_speaker,
                     label = stringResource(R.string.equaliser_subwoofer),
                     value = equalizer.subwooferLevel,
                     onValueChange = onSetSubwoofer,
@@ -545,18 +542,27 @@ private fun EqSliderRow(
         for (index in startIndex until safeEnd) {
             val gainDb = bands[index]
             val freqHz = frequencies.getOrElse(index) { 1000f }
+            val freqLabel = remember(freqHz) { EqualizerSettings.formatFrequency(freqHz) }
+            val latestOnGainChange by rememberUpdatedState(onBandGainChange)
+            val latestOnFocused by rememberUpdatedState(onBandFocused)
+            val latestOnStep by rememberUpdatedState(onStepBand)
+            val onGain = remember(index) {
+                { newGain: Float ->
+                    latestOnFocused(index)
+                    latestOnGainChange(index, newGain)
+                }
+            }
+            val onInc = remember(index) { { latestOnStep(index, +1) } }
+            val onDec = remember(index) { { latestOnStep(index, -1) } }
             EqVerticalBandFader(
                 gainDb = gainDb,
-                freqLabel = EqualizerSettings.formatFrequency(freqHz),
+                freqLabel = freqLabel,
                 isEnabled = isEnabled,
                 compactMode = compactMode,
                 showGainAbove = showGainAbove,
-                onGainChange = { newGain ->
-                    onBandFocused(index)
-                    onBandGainChange(index, newGain)
-                },
-                onIncrement = { onStepBand(index, +1) },
-                onDecrement = { onStepBand(index, -1) },
+                onGainChange = onGain,
+                onIncrement = onInc,
+                onDecrement = onDec,
                 plusTestTag = "eq_band_plus_$index",
                 minusTestTag = "eq_band_minus_$index",
                 modifier = Modifier
@@ -587,7 +593,8 @@ private fun EqVerticalBandFader(
     modifier: Modifier = Modifier
 ) {
     val latestOnGainChange by rememberUpdatedState(onGainChange)
-    var localGain by remember(gainDb) { mutableStateOf(gainDb) }
+    var dragGain by remember { mutableStateOf<Float?>(null) }
+    val displayGain = dragGain ?: gainDb
 
     val primaryAccent = MaterialTheme.colorScheme.primary
     val activeTrackColor = if (isEnabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
@@ -599,7 +606,7 @@ private fun EqVerticalBandFader(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (showGainAbove) {
-            val rounded = (localGain * 10f).roundToInt() / 10f
+            val rounded = (displayGain * 10f).roundToInt() / 10f
             val gainText = if (rounded > 0f) "+${formatDb(rounded)}" else formatDb(rounded)
 
             Text(
@@ -608,7 +615,7 @@ private fun EqVerticalBandFader(
                     fontSize = if (compactMode) 8.5.sp else 11.sp,
                     fontWeight = if (isEnabled) FontWeight.SemiBold else FontWeight.Normal
                 ),
-                color = if (isEnabled && localGain != 0f) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isEnabled && displayGain != 0f) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false
             )
@@ -640,12 +647,15 @@ private fun EqVerticalBandFader(
                         val mapped = SettingsRepository.MIN_EQ_DB +
                             fraction * (SettingsRepository.MAX_EQ_DB - SettingsRepository.MIN_EQ_DB)
                         val snapped = (mapped * 2f).roundToInt() / 2f
-                        localGain = snapped
+                        dragGain = null
                         latestOnGainChange(snapped)
                     }
                 }
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures { change, _ ->
+                    detectVerticalDragGestures(
+                        onDragEnd = { dragGain = null },
+                        onDragCancel = { dragGain = null }
+                    ) { change, _ ->
                         change.consume()
                         val height = size.height.toFloat().coerceAtLeast(1f)
                         val paddingPx = 8.dp.toPx()
@@ -654,8 +664,10 @@ private fun EqVerticalBandFader(
                         val mapped = SettingsRepository.MIN_EQ_DB +
                             fraction * (SettingsRepository.MAX_EQ_DB - SettingsRepository.MIN_EQ_DB)
                         val snapped = (mapped * 2f).roundToInt() / 2f
-                        localGain = snapped
-                        latestOnGainChange(snapped)
+                        if (dragGain != snapped) {
+                            dragGain = snapped
+                            latestOnGainChange(snapped)
+                        }
                     }
                 },
             contentAlignment = Alignment.Center
@@ -687,7 +699,7 @@ private fun EqVerticalBandFader(
                     cap = StrokeCap.Round
                 )
 
-                val fraction = ((localGain - SettingsRepository.MIN_EQ_DB) /
+                val fraction = ((displayGain - SettingsRepository.MIN_EQ_DB) /
                     (SettingsRepository.MAX_EQ_DB - SettingsRepository.MIN_EQ_DB)).coerceIn(0f, 1f)
                 val thumbY = bottomY - fraction * (bottomY - topY)
 
@@ -775,7 +787,7 @@ private fun EqStepButton(
 
 @Composable
 private fun HorizontalAudioControlRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,
@@ -791,7 +803,7 @@ private fun HorizontalAudioControlRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = if (enabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)

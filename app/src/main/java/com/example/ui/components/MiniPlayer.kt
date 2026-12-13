@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,30 +21,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.player.PlaybackProgress
 import com.example.player.PlaybackState
-import com.example.ui.theme.MplayGold
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun MiniPlayer(
     playbackState: PlaybackState,
+    progressFlow: StateFlow<PlaybackProgress>,
     onOpenNowPlaying: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val song = playbackState.currentSong ?: return
-    val progress = if (playbackState.durationMs > 0L) {
-        (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-
     val primaryAccent = MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier
@@ -58,11 +57,8 @@ fun MiniPlayer(
         tonalElevation = 4.dp
     ) {
         Column {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
+            MiniPlayerProgressBar(
+                progressFlow = progressFlow,
                 color = primaryAccent,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
             )
@@ -101,18 +97,26 @@ fun MiniPlayer(
                         .size(48.dp)
                         .testTag("mini_player_play_pause")
                 ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(
-                            if (playbackState.isPlaying) R.string.cd_pause else R.string.cd_play
-                        ),
-                        tint = primaryAccent,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(primaryAccent.copy(alpha = 0.14f))
-                            .padding(2.dp)
-                    )
+                    val iconModifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(primaryAccent.copy(alpha = 0.14f))
+                        .padding(2.dp)
+                    if (playbackState.isPlaying) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pause),
+                            contentDescription = stringResource(R.string.cd_pause),
+                            tint = primaryAccent,
+                            modifier = iconModifier
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.cd_play),
+                            tint = primaryAccent,
+                            modifier = iconModifier
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onSkipNext,
@@ -121,7 +125,7 @@ fun MiniPlayer(
                         .testTag("mini_player_next")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        painter = painterResource(R.drawable.ic_skip_next),
                         contentDescription = stringResource(R.string.cd_next),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -129,4 +133,25 @@ fun MiniPlayer(
             }
         }
     }
+}
+
+@Composable
+private fun MiniPlayerProgressBar(
+    progressFlow: StateFlow<PlaybackProgress>,
+    color: androidx.compose.ui.graphics.Color,
+    trackColor: androidx.compose.ui.graphics.Color
+) {
+    val progress by progressFlow.collectAsStateWithLifecycle()
+    val fraction = if (progress.durationMs > 0L) {
+        (progress.positionMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.dp),
+        color = color,
+        trackColor = trackColor
+    )
 }

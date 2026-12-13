@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 )
             )
 
-            val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+            val themeStyle by settingsViewModel.themeStyle.collectAsStateWithLifecycle()
 
             var hasAudioPermission by remember { mutableStateOf(checkAudioPermission(this)) }
             var showDeniedHint by remember { mutableStateOf(false) }
@@ -86,6 +86,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
+                app.playbackController.setUiActive(true)
+            }
+
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                app.playbackController.setUiActive(false)
+            }
+
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 val granted = checkAudioPermission(this@MainActivity)
                 if (granted != hasAudioPermission) {
@@ -95,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 app.systemVolumeController.refresh()
             }
 
-            val isLightTheme = settingsState.settings.darkThemeStyle == DarkThemeStyle.LIGHT
+            val isLightTheme = themeStyle == DarkThemeStyle.LIGHT
             SideEffect {
                 enableEdgeToEdge(
                     statusBarStyle = if (isLightTheme) {
@@ -117,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            MplayTheme(themeStyle = settingsState.settings.darkThemeStyle) {
+            MplayTheme(themeStyle = themeStyle) {
                 if (hasAudioPermission) {
                     MplayAppScaffold(
                         libraryViewModel = libraryViewModel,

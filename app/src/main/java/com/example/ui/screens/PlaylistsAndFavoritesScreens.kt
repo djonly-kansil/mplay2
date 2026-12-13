@@ -18,15 +18,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,7 +87,7 @@ fun PlaylistsScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        painter = painterResource(R.drawable.ic_playlist_play),
                         contentDescription = null,
                         tint = MplayGold,
                         modifier = Modifier.size(56.dp)
@@ -128,7 +125,7 @@ fun PlaylistsScreen(
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                    painter = painterResource(R.drawable.ic_playlist_play),
                                     contentDescription = null,
                                     tint = MplayGold,
                                     modifier = Modifier.padding(10.dp)
@@ -176,7 +173,7 @@ fun PlaylistsScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Rounded.DeleteOutline,
+                                                painter = painterResource(R.drawable.ic_delete_outline),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.error
                                             )
@@ -302,7 +299,7 @@ fun PlaylistDetailScreen(
                             onClick = { onAddAllToQueue(songs) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
+                            Icon(painterResource(R.drawable.ic_queue_music), contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_add_to_queue))
                         }
@@ -405,7 +402,7 @@ fun FavoritesScreen(
                             onClick = { onShuffleAll(favoriteSongs) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                            Icon(painterResource(R.drawable.ic_shuffle), contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.action_shuffle_all))
                         }

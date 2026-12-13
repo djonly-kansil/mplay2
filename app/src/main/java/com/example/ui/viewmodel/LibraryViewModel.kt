@@ -11,12 +11,15 @@ import com.example.data.model.MusicFolder
 import com.example.data.model.Song
 import com.example.data.model.SortOption
 import com.example.data.prefs.SettingsRepository
+import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -30,6 +33,7 @@ enum class MarkScope {
     FOLDER_SONGS
 }
 
+@Immutable
 data class MarkSelectionState(
     val isMarkMode: Boolean = false,
     val scope: MarkScope = MarkScope.NONE,
@@ -38,6 +42,7 @@ data class MarkSelectionState(
     val markedFolderPaths: Set<String> = emptySet()
 )
 
+@Immutable
 data class LibraryUiState(
     val allSongs: List<Song> = emptyList(),
     val songs: List<Song> = emptyList(),
@@ -82,6 +87,17 @@ data class LibraryUiState(
     }
 }
 
+private data class ProcessedLibraryCollections(
+    val allSongs: List<Song>,
+    val songs: List<Song>,
+    val recentSongs: List<Song>,
+    val albums: List<Album>,
+    val artists: List<Artist>,
+    val folders: List<MusicFolder>,
+    val searchQuery: String,
+    val sortOption: SortOption
+)
+
 class LibraryViewModel(
     private val libraryRepository: MusicLibraryRepository,
     private val settingsRepository: SettingsRepository
@@ -97,31 +113,11 @@ class LibraryViewModel(
         }
     }
 
-    val uiState: StateFlow<LibraryUiState> = combine(
+    private val processedCollectionsFlow: Flow<ProcessedLibraryCollections> = combine(
         libraryRepository.songs,
-        libraryRepository.playlists,
-        libraryRepository.favoriteSongs,
-        libraryRepository.favoriteSongIds,
         _searchQuery,
-        _sortOption,
-        libraryRepository.isScanning,
-        libraryRepository.hasScannedOnce,
-        _markState
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val allSongs = values[0] as List<Song>
-        @Suppress("UNCHECKED_CAST")
-        val playlists = values[1] as List<PlaylistSummary>
-        @Suppress("UNCHECKED_CAST")
-        val favSongs = values[2] as List<Song>
-        @Suppress("UNCHECKED_CAST")
-        val favIds = values[3] as Set<Long>
-        val query = values[4] as String
-        val sort = values[5] as SortOption
-        val scanning = values[6] as Boolean
-        val scannedOnce = values[7] as Boolean
-        val markState = values[8] as MarkSelectionState
-
+        _sortOption
+    ) { allSongs, query, sort ->
         val trimmed = query.trim()
         val filtered = if (trimmed.isEmpty()) {
             allSongs
@@ -133,25 +129,50 @@ class LibraryViewModel(
                     song.relativePath.contains(trimmed, ignoreCase = true)
             }
         }
+        ProcessedLibraryCollections(
+            allSongs = allSongs,
+            songs = libraryRepository.sortSongs(filtered, sort),
+            recentSongs = allSongs.sortedByDescending { it.dateAddedSec }.take(10),
+            albums = libraryRepository.groupAlbums(filtered),
+            artists = libraryRepository.groupArtists(filtered),
+            folders = libraryRepository.groupFolders(filtered),
+            searchQuery = query,
+            sortOption = sort
+        )
+    }.flowOn(Dispatchers.Default)
 
-        val sortedSongs = libraryRepository.sortSongs(filtered, sort)
-        val recent = allSongs.sortedByDescending { it.dateAddedSec }.take(10)
-        val albums = libraryRepository.groupAlbums(filtered)
-        val artists = libraryRepository.groupArtists(filtered)
-        val folders = libraryRepository.groupFolders(filtered)
+    val uiState: StateFlow<LibraryUiState> = combine(
+        processedCollectionsFlow,
+        libraryRepository.playlists,
+        libraryRepository.favoriteSongs,
+        libraryRepository.favoriteSongIds,
+        libraryRepository.isScanning,
+        libraryRepository.hasScannedOnce,
+        _markState
+    ) { values ->
+        val collections = values[0] as ProcessedLibraryCollections
+        @Suppress("UNCHECKED_CAST")
+        val playlists = values[1] as List<PlaylistSummary>
+        @Suppress("UNCHECKED_CAST")
+        val favSongs = values[2] as List<Song>
+        @Suppress("UNCHECKED_CAST")
+        val favIds = values[3] as Set<Long>
+        val scanning = values[4] as Boolean
+        val scannedOnce = values[5] as Boolean
+        val markState = values[6] as MarkSelectionState
 
         LibraryUiState(
-            allSongs = allSongs,
-            songs = sortedSongs,
-            recentSongs = recent,
-            albums = albums,
-            artists = artists,
-            folders = folders,
+            allSongs = collections.allSongs,
+            songs = collections.songs,
+            recentSongs = collections.recentSongs,
+            albums = collections.albums,
+            artists = collections.artists,
+            folders = collections.folders,
             playlists = playlists,
             favoriteSongs = favSongs,
             favoriteIds = favIds,
-            searchQuery = query,
-            sortOption = sort,
+            searchQuery = collections.searchQuery,
+            sortOption = collections.sortOption,
             isScanning = scanning,
             hasScannedOnce = scannedOnce,
             markState = markState

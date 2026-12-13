@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
+
 enum class LyricsMode {
     SYNCHRONIZED,
     STATIC
@@ -11,12 +13,14 @@ enum class LyricsSource {
     NONE
 }
 
+@Immutable
 data class LyricLine(
     val timestampMs: Long?,
     val primaryText: String,
     val secondaryText: String? = null
 )
 
+@Immutable
 data class LyricsDocument(
     val title: String? = null,
     val artist: String? = null,
