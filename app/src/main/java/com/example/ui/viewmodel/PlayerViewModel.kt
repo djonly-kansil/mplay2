@@ -49,6 +49,13 @@ sealed interface PendingTagWriteAction {
         val failMsg: String,
         override val intentSender: IntentSender
     ) : PendingTagWriteAction
+
+    data class Delete(
+        val song: Song,
+        val successMsg: String,
+        val failMsg: String,
+        override val intentSender: IntentSender
+    ) : PendingTagWriteAction
 }
 
 data class PlayerUiState(
@@ -332,6 +339,34 @@ class PlayerViewModel(
         }
     }
 
+    fun requestDeleteSong(
+        song: Song,
+        successMsg: String,
+        failMsg: String
+    ) {
+        viewModelScope.launch {
+            when (val outcome = audioTagEditor.requestDeleteSong(song)) {
+                is TagWriteOutcome.Success -> {
+                    playbackController.removeSongFromQueueById(song.id)
+                    libraryRepository.cleanupDeletedSong(song.id)
+                    libraryRepository.rescanLibrary()
+                    _statusMessage.value = successMsg
+                }
+                is TagWriteOutcome.NeedsWritePermission -> {
+                    _pendingTagWrite.value = PendingTagWriteAction.Delete(
+                        song = song,
+                        successMsg = successMsg,
+                        failMsg = failMsg,
+                        intentSender = outcome.intentSender
+                    )
+                }
+                is TagWriteOutcome.Error -> {
+                    _statusMessage.value = "$failMsg (${outcome.message})"
+                }
+            }
+        }
+    }
+
     fun onWritePermissionResult(granted: Boolean, deniedMsg: String) {
         val pending = _pendingTagWrite.value
         _pendingTagWrite.value = null
@@ -345,6 +380,14 @@ class PlayerViewModel(
                 saveSongMetadata(pending.song, pending.edit, pending.successMsg, pending.failMsg)
             is PendingTagWriteAction.Lyrics ->
                 saveSongLyrics(pending.song, pending.lyricsText, pending.successMsg, pending.failMsg)
+            is PendingTagWriteAction.Delete -> {
+                viewModelScope.launch {
+                    playbackController.removeSongFromQueueById(pending.song.id)
+                    libraryRepository.cleanupDeletedSong(pending.song.id)
+                    libraryRepository.rescanLibrary()
+                    _statusMessage.value = pending.successMsg
+                }
+            }
         }
     }
 

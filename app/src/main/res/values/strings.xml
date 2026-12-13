@@ -4,6 +4,7 @@
     <!-- Navigation & Screens -->
     <string name="nav_home">Home</string>
     <string name="nav_songs">Songs</string>
+    <string name="nav_main">Main</string>
     <string name="nav_albums">Albums</string>
     <string name="nav_artists">Artists</string>
     <string name="nav_folders">Folders</string>
@@ -108,6 +109,18 @@
     <string name="equaliser_mode_31">31 Bands</string>
     <string name="equaliser_reset_mode">Reset Mode</string>
     <string name="equaliser_reset_done">Level %1$s dikembalikan ke 0 dB</string>
+    <string name="equaliser_presets_label">Preset Genre</string>
+    <string name="equaliser_volume">Volume</string>
+    <string name="equaliser_subwoofer">Subwoofer</string>
+    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_pop">Pop</string>
+    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_hiphop">Hip-Hop</string>
+    <string name="eq_preset_edm">EDM</string>
+    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_rnb">R&amp;B</string>
 
     <!-- Playlists & Favorites -->
     <string name="playlist_create">New Playlist</string>
@@ -126,6 +139,9 @@
     <string name="action_save">Save</string>
     <string name="action_create">Create</string>
     <string name="action_delete">Delete</string>
+    <string name="action_delete_song_system">Hapus Lagu dari Perangkat</string>
+    <string name="song_deleted_toast">Lagu dihapus dari perangkat</string>
+    <string name="song_delete_failed_toast">Gagal menghapus file lagu</string>
 
     <!-- Queue -->
     <string name="queue_empty">Playback queue is empty</string>
@@ -138,9 +154,10 @@
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_library">Library &amp; About</string>
     <string name="settings_default_lyrics_mode">Default Lyrics Mode</string>
-    <string name="settings_dark_theme_style">Dark Theme Style</string>
+    <string name="settings_dark_theme_style">Tema Tampilan</string>
     <string name="theme_charcoal">Dark Charcoal</string>
     <string name="theme_amoled">Pure Black AMOLED</string>
+    <string name="theme_light">Tema Terang</string>
     <string name="settings_default_sort">Default Song Sorting</string>
     <string name="settings_refresh_library">Rescan Local Music</string>
     <string name="settings_refresh_subtitle">Scan MediaStore for newly added tracks</string>

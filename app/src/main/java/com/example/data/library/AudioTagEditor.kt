@@ -160,6 +160,18 @@ class AudioTagEditor(
         }
     }
 
+    suspend fun requestDeleteSong(song: Song): TagWriteOutcome = withContext(Dispatchers.IO) {
+        runCatching {
+            val pendingIntent = MediaStore.createDeleteRequest(
+                context.contentResolver,
+                listOf(song.contentUri)
+            )
+            TagWriteOutcome.NeedsWritePermission(pendingIntent.intentSender)
+        }.getOrElse { err ->
+            TagWriteOutcome.Error(err.message ?: "Failed to create system delete request")
+        }
+    }
+
     private fun requestWritePermissionOutcome(song: Song): TagWriteOutcome.NeedsWritePermission? {
         return runCatching {
             val pendingIntent = MediaStore.createWriteRequest(

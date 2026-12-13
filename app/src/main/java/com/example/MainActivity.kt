@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.model.DarkThemeStyle
 import com.example.ui.navigation.MplayAppScaffold
 import com.example.ui.screens.PermissionGateScreen
 import com.example.ui.theme.MplayTheme
@@ -89,6 +91,28 @@ class MainActivity : ComponentActivity() {
                     hasAudioPermission = granted
                     if (granted) showDeniedHint = false
                 }
+            }
+
+            val isLightTheme = settingsState.settings.darkThemeStyle == DarkThemeStyle.LIGHT
+            SideEffect {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isLightTheme) {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    } else {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (isLightTheme) {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    } else {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    }
+                )
             }
 
             MplayTheme(themeStyle = settingsState.settings.darkThemeStyle) {

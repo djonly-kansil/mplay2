@@ -4,7 +4,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DarkThemeStyle
 
@@ -62,6 +64,33 @@ private val AmoledDarkColorScheme = darkColorScheme(
     onError = AmoledBackground
 )
 
+private val LightColorScheme = lightColorScheme(
+    primary = MplayGoldLightPrimary,
+    onPrimary = Color.White,
+    primaryContainer = MplayGoldLightContainer,
+    onPrimaryContainer = MplayGoldLightOnContainer,
+    secondary = MplayGoldMuted,
+    onSecondary = Color.White,
+    secondaryContainer = LightSurfaceHigh,
+    onSecondaryContainer = LightTextPrimary,
+    tertiary = MplayGold,
+    onTertiary = LightTextPrimary,
+    background = LightBackground,
+    onBackground = LightTextPrimary,
+    surface = LightSurface,
+    onSurface = LightTextPrimary,
+    surfaceVariant = LightSurfaceElevated,
+    onSurfaceVariant = LightTextSecondary,
+    surfaceContainerLowest = LightSurface,
+    surfaceContainerLow = LightBackground,
+    surfaceContainer = LightSurfaceElevated,
+    surfaceContainerHigh = LightSurfaceHigh,
+    outline = LightOutline,
+    outlineVariant = LightSurfaceHigh,
+    error = ErrorLight,
+    onError = Color.White
+)
+
 val MplayShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
@@ -77,6 +106,7 @@ fun MplayTheme(
     val colorScheme = when (themeStyle) {
         DarkThemeStyle.CHARCOAL -> CharcoalDarkColorScheme
         DarkThemeStyle.AMOLED -> AmoledDarkColorScheme
+        DarkThemeStyle.LIGHT -> LightColorScheme
     }
 
     MaterialTheme(

@@ -1,11 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,14 +26,13 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,12 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.Song
 import com.example.data.model.SortOption
 import com.example.ui.components.SongRow
-import com.example.ui.theme.MplayGold
 import com.example.ui.viewmodel.LibraryUiState
 import com.example.ui.viewmodel.MarkScope
 
@@ -100,7 +101,7 @@ fun SongsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Sort,
                             contentDescription = stringResource(R.string.sort_by),
-                            tint = MplayGold
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                     DropdownMenu(
@@ -118,7 +119,11 @@ fun SongsScreen(
                                 text = {
                                     Text(
                                         text = label,
-                                        color = if (option == libraryState.sortOption) MplayGold else MaterialTheme.colorScheme.onSurface
+                                        color = if (option == libraryState.sortOption) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
                                     )
                                 },
                                 onClick = {
@@ -153,7 +158,7 @@ fun SongsScreen(
 
         if (libraryState.isScanning) {
             LinearProgressIndicator(
-                color = MplayGold,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -198,41 +203,61 @@ fun SearchWithMarkBar(
     onToggleMarkMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         LibrarySearchBar(
             query = query,
             onQueryChange = onQueryChange,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
-        FilterChip(
+        Surface(
             selected = isMarkMode,
             onClick = onToggleMarkMode,
-            leadingIcon = {
+            shape = RoundedCornerShape(14.dp),
+            color = if (isMarkMode) {
+                primaryAccent.copy(alpha = 0.20f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (isMarkMode) {
+                    primaryAccent
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                }
+            ),
+            modifier = Modifier
+                .fillMaxHeight()
+                .testTag("tandai_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Icon(
                     imageVector = if (isMarkMode) Icons.Rounded.CheckCircle else Icons.Rounded.Checklist,
                     contentDescription = null,
+                    tint = if (isMarkMode) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
-            },
-            label = {
                 Text(
                     text = stringResource(if (isMarkMode) R.string.action_cancel_mark else R.string.action_mark),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isMarkMode) primaryAccent else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
-            },
-            colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MplayGold.copy(alpha = 0.22f),
-                selectedLabelColor = MplayGold,
-                selectedLeadingIconColor = MplayGold
-            ),
-            modifier = Modifier
-                .height(52.dp)
-                .testTag("tandai_button")
-        )
+            }
+        }
     }
 }
 
@@ -246,7 +271,15 @@ fun LibrarySearchBar(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
-        placeholder = { Text(stringResource(R.string.search_hint)) },
+        textStyle = MaterialTheme.typography.bodyMedium,
+        placeholder = {
+            Text(
+                text = stringResource(R.string.search_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Search,
@@ -266,13 +299,14 @@ fun LibrarySearchBar(
         },
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MplayGold,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         modifier = modifier
             .fillMaxWidth()
+            .height(56.dp)
             .testTag("library_search_input")
     )
 }

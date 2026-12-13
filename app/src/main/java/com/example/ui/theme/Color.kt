@@ -22,6 +22,18 @@ val AmoledSurfaceElevated = Color(0xFF121214)
 val AmoledSurfaceHigh = Color(0xFF1C1C20)
 val AmoledOutline = Color(0xFF26262C)
 
+// Light Theme Palette
+val LightBackground = Color(0xFFF9F8F4)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceElevated = Color(0xFFF1EEE6)
+val LightSurfaceHigh = Color(0xFFE7E2D6)
+val LightOutline = Color(0xFFD2CCC0)
+val LightTextPrimary = Color(0xFF191815)
+val LightTextSecondary = Color(0xFF5F5B52)
+val MplayGoldLightPrimary = Color(0xFFB5820E)
+val MplayGoldLightContainer = Color(0xFFFAE6B1)
+val MplayGoldLightOnContainer = Color(0xFF3E2A00)
+
 // Text & Semantic Hierarchy
 val TextPrimary = Color(0xFFF7F7F9)
 val TextSecondary = Color(0xFF9C9CA4)
@@ -29,3 +41,4 @@ val TextDimmed = Color(0xFF5A5A63)
 val LyricInactive = Color(0xFF6B6B73)
 val LyricTranslationInactive = Color(0xFF7A6329)
 val ErrorRose = Color(0xFFCF6679)
+val ErrorLight = Color(0xFFB3261E)

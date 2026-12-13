@@ -1,6 +1,8 @@
 package com.example
 
+import com.example.data.model.DarkThemeStyle
 import com.example.data.model.EqBandMode
+import com.example.data.model.EqGenrePreset
 import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricLine
 import com.example.data.model.LyricsDocument
@@ -64,5 +66,23 @@ class PlaybackAndLyricsModelTest {
         assertEquals(listOf(15f, -15f, 3.5f), parsed)
         assertEquals("1k", EqualizerSettings.formatFrequency(1000f))
         assertEquals("31.5", EqualizerSettings.formatFrequency(31.5f))
+    }
+
+    @Test
+    fun `EqGenrePreset maps smoothly to 3 10 and 31 bands within safe dB bounds`() {
+        EqGenrePreset.entries.forEach { preset ->
+            val g3 = preset.gainsForMode(EqBandMode.BANDS_3)
+            val g10 = preset.gainsForMode(EqBandMode.BANDS_10)
+            val g31 = preset.gainsForMode(EqBandMode.BANDS_31)
+            assertEquals(3, g3.size)
+            assertEquals(10, g10.size)
+            assertEquals(31, g31.size)
+            assertTrue((g3 + g10 + g31).all { it in -15f..15f })
+        }
+        assertEquals(List(31) { 0f }, EqGenrePreset.FLAT.gainsForMode(EqBandMode.BANDS_31))
+        assertEquals(DarkThemeStyle.LIGHT, DarkThemeStyle.valueOf("LIGHT"))
+        val defaults = EqualizerSettings()
+        assertEquals(1.0f, defaults.volumeLevel, 0.001f)
+        assertEquals(0.0f, defaults.subwooferLevel, 0.001f)
     }
 }

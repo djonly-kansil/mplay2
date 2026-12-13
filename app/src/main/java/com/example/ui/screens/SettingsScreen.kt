@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,9 +45,9 @@ import com.example.R
 import com.example.data.model.DarkThemeStyle
 import com.example.data.model.LyricsMode
 import com.example.data.model.SortOption
-import com.example.ui.theme.MplayGold
 import com.example.ui.viewmodel.SettingsUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
@@ -108,8 +110,8 @@ fun SettingsScreen(
                             onClick = { onSetDefaultLyricsMode(mode) },
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MplayGold.copy(alpha = 0.22f),
-                                selectedLabelColor = MplayGold
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -122,13 +124,16 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(stringResource(R.string.lyrics_font_size), style = MaterialTheme.typography.bodyLarge)
-                    Text("${settings.lyricsFontSizeSp.toInt()} sp", color = MplayGold)
+                    Text("${settings.lyricsFontSizeSp.toInt()} sp", color = MaterialTheme.colorScheme.primary)
                 }
                 Slider(
                     value = settings.lyricsFontSizeSp,
                     onValueChange = onSetLyricsFontSize,
                     valueRange = 15f..32f,
-                    colors = SliderDefaults.colors(thumbColor = MplayGold, activeTrackColor = MplayGold)
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary
+                    )
                 )
             }
 
@@ -138,13 +143,16 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(stringResource(R.string.lyrics_line_spacing), style = MaterialTheme.typography.bodyLarge)
-                    Text(String.format("%.2fx", settings.lyricsLineSpacingMultiplier), color = MplayGold)
+                    Text(String.format("%.2fx", settings.lyricsLineSpacingMultiplier), color = MaterialTheme.colorScheme.primary)
                 }
                 Slider(
                     value = settings.lyricsLineSpacingMultiplier,
                     onValueChange = onSetLyricsLineSpacing,
                     valueRange = 1.1f..1.9f,
-                    colors = SliderDefaults.colors(thumbColor = MplayGold, activeTrackColor = MplayGold)
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary
+                    )
                 )
             }
 
@@ -173,20 +181,23 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleSmall
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     DarkThemeStyle.entries.forEach { style ->
-                        val label = if (style == DarkThemeStyle.CHARCOAL) {
-                            stringResource(R.string.theme_charcoal)
-                        } else {
-                            stringResource(R.string.theme_amoled)
+                        val label = when (style) {
+                            DarkThemeStyle.CHARCOAL -> stringResource(R.string.theme_charcoal)
+                            DarkThemeStyle.AMOLED -> stringResource(R.string.theme_amoled)
+                            DarkThemeStyle.LIGHT -> stringResource(R.string.theme_light)
                         }
                         FilterChip(
                             selected = settings.darkThemeStyle == style,
                             onClick = { onSetDarkThemeStyle(style) },
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MplayGold.copy(alpha = 0.22f),
-                                selectedLabelColor = MplayGold
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
                             modifier = Modifier.testTag("theme_chip_${style.name}")
                         )
@@ -221,8 +232,8 @@ fun SettingsScreen(
                             onClick = { onSetDefaultSort(option) },
                             label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MplayGold.copy(alpha = 0.22f),
-                                selectedLabelColor = MplayGold
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -244,7 +255,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = MplayGold)
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -260,7 +271,7 @@ fun SettingsScreen(
                         }
                         if (uiState.isRefreshing) {
                             Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(color = MplayGold, modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -277,12 +288,12 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Shield, contentDescription = null, tint = MplayGold, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = stringResource(R.string.settings_offline_badge),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MplayGold
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Row(
@@ -313,7 +324,7 @@ private fun SectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelMedium,
-        color = MplayGold
+        color = MaterialTheme.colorScheme.primary
     )
 }
 
@@ -337,8 +348,8 @@ private fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MplayGold,
-                checkedTrackColor = MplayGold.copy(alpha = 0.35f)
+                checkedThumbColor = MaterialTheme.colorScheme.primary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
             )
         )
     }

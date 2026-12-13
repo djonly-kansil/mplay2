@@ -4,11 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,11 +17,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -30,19 +34,22 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -50,13 +57,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.EqBandMode
+import com.example.data.model.EqGenrePreset
 import com.example.data.model.EqualizerSettings
 import com.example.data.prefs.SettingsRepository
-import com.example.ui.theme.MplayGold
-import com.example.ui.theme.MplayGoldBright
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -65,24 +74,39 @@ fun EqualiserScreen(
     onSetEnabled: (Boolean) -> Unit,
     onSelectMode: (EqBandMode) -> Unit,
     onBandGainChange: (EqBandMode, Int, Float) -> Unit,
+    onApplyPreset: (EqBandMode, EqGenrePreset) -> Unit,
+    onSetVolume: (Float) -> Unit,
+    onSetSubwoofer: (Float) -> Unit,
     onResetMode: (EqBandMode) -> Unit
 ) {
     val context = LocalContext.current
     val activeMode = equalizer.activeMode
     val activeBands = equalizer.activeBands
     val frequencies = remember(activeMode) { EqualizerSettings.frequenciesFor(activeMode) }
+    val primaryAccent = MaterialTheme.colorScheme.primary
     val modeLabel = when (activeMode) {
         EqBandMode.BANDS_3 -> stringResource(R.string.equaliser_mode_3)
         EqBandMode.BANDS_10 -> stringResource(R.string.equaliser_mode_10)
         EqBandMode.BANDS_31 -> stringResource(R.string.equaliser_mode_31)
     }
 
+    var focusedBandIndex by remember(activeMode) { mutableIntStateOf(0) }
+
+    val matchingPreset = remember(activeMode, activeBands) {
+        EqGenrePreset.entries.firstOrNull { preset ->
+            val target = preset.gainsForMode(activeMode)
+            target.size == activeBands.size &&
+                target.indices.all { i -> abs(target[i] - activeBands[i]) <= 0.1f }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("equaliser_screen"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Top Header
         Row(
@@ -94,7 +118,7 @@ fun EqualiserScreen(
                 Icon(
                     imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = null,
-                    tint = MplayGold,
+                    tint = primaryAccent,
                     modifier = Modifier.size(28.dp)
                 )
                 Spacer(Modifier.width(10.dp))
@@ -119,7 +143,7 @@ fun EqualiserScreen(
                 Icon(
                     imageVector = Icons.Rounded.RestartAlt,
                     contentDescription = stringResource(R.string.equaliser_reset_mode),
-                    tint = MplayGold
+                    tint = primaryAccent
                 )
             }
         }
@@ -133,7 +157,7 @@ fun EqualiserScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -145,7 +169,7 @@ fun EqualiserScreen(
                             stringResource(R.string.equaliser_master_off)
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (equalizer.isEnabled) MplayGold else MaterialTheme.colorScheme.onSurface
+                        color = if (equalizer.isEnabled) primaryAccent else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = stringResource(R.string.equaliser_subtitle_independent),
@@ -158,8 +182,8 @@ fun EqualiserScreen(
                     checked = equalizer.isEnabled,
                     onCheckedChange = onSetEnabled,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = MplayGold,
-                        checkedTrackColor = MplayGold.copy(alpha = 0.35f)
+                        checkedThumbColor = primaryAccent,
+                        checkedTrackColor = primaryAccent.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier.testTag("equaliser_master_switch")
                 )
@@ -189,8 +213,8 @@ fun EqualiserScreen(
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MplayGold.copy(alpha = 0.22f),
-                        selectedLabelColor = MplayGold
+                        selectedContainerColor = primaryAccent.copy(alpha = 0.20f),
+                        selectedLabelColor = primaryAccent
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -200,73 +224,240 @@ fun EqualiserScreen(
             }
         }
 
-        // Fader Rack Card
+        // Popular Genre Presets Row
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.equaliser_presets_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 4.dp),
+                modifier = Modifier.testTag("equaliser_presets_row")
+            ) {
+                items(EqGenrePreset.entries, key = { it.name }) { preset ->
+                    val labelRes = presetLabelRes(preset)
+                    val isSelected = matchingPreset == preset
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onApplyPreset(activeMode, preset) },
+                        label = {
+                            Text(
+                                text = stringResource(labelRes),
+                                maxLines = 1
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = primaryAccent.copy(alpha = 0.20f),
+                            selectedLabelColor = primaryAccent
+                        ),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("eq_preset_${preset.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
+        // All Band Sliders Card (No Horizontal Scroll: 3, 10, or 31 split 16 + 15)
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 16.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // dB scale column
-                Column(
+                val safeIndex = focusedBandIndex.coerceIn(0, activeBands.lastIndex.coerceAtLeast(0))
+                val focusedFreq = frequencies.getOrElse(safeIndex) { 1000f }
+                val focusedGain = activeBands.getOrElse(safeIndex) { 0f }
+                val formattedGain = if (focusedGain > 0f) "+${formatDb(focusedGain)}" else formatDb(focusedGain)
+
+                Row(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(top = 26.dp, bottom = 26.dp, end = 6.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.End
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("+15", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("0 dB", style = MaterialTheme.typography.labelSmall, color = MplayGold.copy(alpha = 0.8f))
-                    Text("-15", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "$modeLabel • -15 dB .. +15 dB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = primaryAccent.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = "${EqualizerSettings.formatFrequency(focusedFreq)} Hz : $formattedGain dB",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = primaryAccent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    val useFillWidth = activeMode == EqBandMode.BANDS_3
-                    val horizontalScrollState = rememberScrollState()
+                when (activeMode) {
+                    EqBandMode.BANDS_3 -> {
+                        EqSliderRow(
+                            bands = activeBands,
+                            frequencies = frequencies,
+                            startIndex = 0,
+                            endExclusive = 3,
+                            totalColumns = 3,
+                            isEnabled = equalizer.isEnabled,
+                            sliderHeight = 190.dp,
+                            compactMode = false,
+                            onBandFocused = { focusedBandIndex = it },
+                            onBandGainChange = { index, gain ->
+                                focusedBandIndex = index
+                                onBandGainChange(activeMode, index, gain)
+                            }
+                        )
+                    }
 
-                    Row(
-                        modifier = if (useFillWidth) {
-                            Modifier.fillMaxSize()
-                        } else {
-                            Modifier
-                                .fillMaxHeight()
-                                .horizontalScroll(horizontalScrollState)
-                        },
-                        horizontalArrangement = if (useFillWidth) Arrangement.SpaceEvenly else Arrangement.spacedBy(4.dp)
-                    ) {
-                        activeBands.forEachIndexed { index, gainDb ->
-                            val freqHz = frequencies.getOrElse(index) { 1000f }
-                            EqVerticalBandFader(
-                                gainDb = gainDb,
-                                freqLabel = EqualizerSettings.formatFrequency(freqHz),
-                                isEnabled = equalizer.isEnabled,
-                                onGainChange = { newGain ->
-                                    onBandGainChange(activeMode, index, newGain)
-                                },
-                                modifier = if (useFillWidth) {
-                                    Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                } else {
-                                    Modifier
-                                        .width(52.dp)
-                                        .fillMaxHeight()
-                                }
-                            )
-                        }
+                    EqBandMode.BANDS_10 -> {
+                        EqSliderRow(
+                            bands = activeBands,
+                            frequencies = frequencies,
+                            startIndex = 0,
+                            endExclusive = 10,
+                            totalColumns = 10,
+                            isEnabled = equalizer.isEnabled,
+                            sliderHeight = 190.dp,
+                            compactMode = true,
+                            showGainAbove = true,
+                            onBandFocused = { focusedBandIndex = it },
+                            onBandGainChange = { index, gain ->
+                                focusedBandIndex = index
+                                onBandGainChange(activeMode, index, gain)
+                            }
+                        )
+                    }
+
+                    EqBandMode.BANDS_31 -> {
+                        // Top Row: 16 sliders (indices 0..15)
+                        EqSliderRow(
+                            bands = activeBands,
+                            frequencies = frequencies,
+                            startIndex = 0,
+                            endExclusive = 16,
+                            totalColumns = 16,
+                            isEnabled = equalizer.isEnabled,
+                            sliderHeight = 114.dp,
+                            compactMode = true,
+                            showGainAbove = false,
+                            onBandFocused = { focusedBandIndex = it },
+                            onBandGainChange = { index, gain ->
+                                focusedBandIndex = index
+                                onBandGainChange(activeMode, index, gain)
+                            }
+                        )
+
+                        // Bottom Row: 15 sliders (indices 16..30) + 1 trailing spacer slot for crisp column alignment
+                        EqSliderRow(
+                            bands = activeBands,
+                            frequencies = frequencies,
+                            startIndex = 16,
+                            endExclusive = 31,
+                            totalColumns = 16,
+                            isEnabled = equalizer.isEnabled,
+                            sliderHeight = 114.dp,
+                            compactMode = true,
+                            showGainAbove = false,
+                            onBandFocused = { focusedBandIndex = it },
+                            onBandGainChange = { index, gain ->
+                                focusedBandIndex = index
+                                onBandGainChange(activeMode, index, gain)
+                            }
+                        )
                     }
                 }
             }
+        }
+
+        // Volume & Subwoofer Horizontal Sliders Card
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HorizontalAudioControlRow(
+                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                    label = stringResource(R.string.equaliser_volume),
+                    value = equalizer.volumeLevel,
+                    onValueChange = onSetVolume,
+                    enabled = true,
+                    testTag = "equaliser_volume_slider"
+                )
+                HorizontalAudioControlRow(
+                    icon = Icons.Rounded.Speaker,
+                    label = stringResource(R.string.equaliser_subwoofer),
+                    value = equalizer.subwooferLevel,
+                    onValueChange = onSetSubwoofer,
+                    enabled = equalizer.isEnabled,
+                    testTag = "equaliser_subwoofer_slider"
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun EqSliderRow(
+    bands: List<Float>,
+    frequencies: List<Float>,
+    startIndex: Int,
+    endExclusive: Int,
+    totalColumns: Int,
+    isEnabled: Boolean,
+    sliderHeight: Dp,
+    compactMode: Boolean,
+    showGainAbove: Boolean = true,
+    onBandFocused: (Int) -> Unit,
+    onBandGainChange: (Int, Float) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (compactMode) 1.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val safeEnd = endExclusive.coerceAtMost(bands.size)
+        for (index in startIndex until safeEnd) {
+            val gainDb = bands[index]
+            val freqHz = frequencies.getOrElse(index) { 1000f }
+            EqVerticalBandFader(
+                gainDb = gainDb,
+                freqLabel = EqualizerSettings.formatFrequency(freqHz),
+                isEnabled = isEnabled,
+                compactMode = compactMode,
+                showGainAbove = showGainAbove,
+                onGainChange = { newGain ->
+                    onBandFocused(index)
+                    onBandGainChange(index, newGain)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(sliderHeight)
+                    .testTag("eq_band_fader_$index")
+            )
+        }
+        val renderedCount = (safeEnd - startIndex).coerceAtLeast(0)
+        repeat((totalColumns - renderedCount).coerceAtLeast(0)) {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
@@ -276,33 +467,39 @@ private fun EqVerticalBandFader(
     gainDb: Float,
     freqLabel: String,
     isEnabled: Boolean,
+    compactMode: Boolean,
+    showGainAbove: Boolean,
     onGainChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val latestOnGainChange by rememberUpdatedState(onGainChange)
-    var localGain by remember(gainDb) { mutableFloatStateOf(gainDb) }
+    var localGain by remember(gainDb) { mutableStateOf(gainDb) }
 
-    val activeTrackColor = if (isEnabled) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-    val thumbColor = if (isEnabled) MplayGoldBright else MaterialTheme.colorScheme.onSurfaceVariant
-    val inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val activeTrackColor = if (isEnabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val thumbColor = if (isEnabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
+    val inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
 
     Column(
-        modifier = modifier.padding(horizontal = 2.dp),
+        modifier = modifier.padding(horizontal = if (compactMode) 0.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val rounded = (localGain * 2f).roundToInt() / 2f
-        val gainText = if (rounded > 0f) "+${formatDb(rounded)}" else formatDb(rounded)
+        if (showGainAbove) {
+            val rounded = (localGain * 2f).roundToInt() / 2f
+            val gainText = if (rounded > 0f) "+${formatDb(rounded)}" else formatDb(rounded)
 
-        Text(
-            text = gainText,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isEnabled) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = if (isEnabled && localGain != 0f) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-
-        Spacer(Modifier.height(6.dp))
+            Text(
+                text = gainText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = if (compactMode) 9.sp else 11.sp,
+                    fontWeight = if (isEnabled) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (isEnabled && localGain != 0f) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.height(2.dp))
+        }
 
         Box(
             modifier = Modifier
@@ -311,7 +508,7 @@ private fun EqVerticalBandFader(
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         val height = size.height.toFloat().coerceAtLeast(1f)
-                        val paddingPx = 12.dp.toPx()
+                        val paddingPx = 8.dp.toPx()
                         val usable = (height - paddingPx * 2f).coerceAtLeast(1f)
                         val fraction = 1f - ((offset.y - paddingPx) / usable).coerceIn(0f, 1f)
                         val mapped = SettingsRepository.MIN_EQ_DB +
@@ -325,7 +522,7 @@ private fun EqVerticalBandFader(
                     detectVerticalDragGestures { change, _ ->
                         change.consume()
                         val height = size.height.toFloat().coerceAtLeast(1f)
-                        val paddingPx = 12.dp.toPx()
+                        val paddingPx = 8.dp.toPx()
                         val usable = (height - paddingPx * 2f).coerceAtLeast(1f)
                         val fraction = 1f - ((change.position.y - paddingPx) / usable).coerceIn(0f, 1f)
                         val mapped = SettingsRepository.MIN_EQ_DB +
@@ -339,25 +536,28 @@ private fun EqVerticalBandFader(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val centerX = size.width / 2f
-                val padY = 12.dp.toPx()
+                val padY = 8.dp.toPx()
                 val topY = padY
                 val bottomY = (size.height - padY).coerceAtLeast(topY + 1f)
                 val midY = (topY + bottomY) / 2f
 
-                // Zero reference tick
+                val tickHalfW = if (compactMode) 4.dp.toPx() else 10.dp.toPx()
+                val railStroke = if (compactMode) 2.5.dp.toPx() else 4.dp.toPx()
+                val activeStroke = if (compactMode) 3.dp.toPx() else 4.5.dp.toPx()
+                val thumbRadius = if (compactMode) 5.dp.toPx() else 9.dp.toPx()
+
                 drawLine(
                     color = inactiveTrackColor,
-                    start = Offset(centerX - 10.dp.toPx(), midY),
-                    end = Offset(centerX + 10.dp.toPx(), midY),
-                    strokeWidth = 1.5.dp.toPx()
+                    start = Offset(centerX - tickHalfW, midY),
+                    end = Offset(centerX + tickHalfW, midY),
+                    strokeWidth = 1.dp.toPx()
                 )
 
-                // Background rail
                 drawLine(
                     color = inactiveTrackColor,
                     start = Offset(centerX, topY),
                     end = Offset(centerX, bottomY),
-                    strokeWidth = 4.dp.toPx(),
+                    strokeWidth = railStroke,
                     cap = StrokeCap.Round
                 )
 
@@ -365,33 +565,98 @@ private fun EqVerticalBandFader(
                     (SettingsRepository.MAX_EQ_DB - SettingsRepository.MIN_EQ_DB)).coerceIn(0f, 1f)
                 val thumbY = bottomY - fraction * (bottomY - topY)
 
-                // Active segment from 0 dB center to thumb
                 drawLine(
                     color = activeTrackColor,
                     start = Offset(centerX, midY),
                     end = Offset(centerX, thumbY),
-                    strokeWidth = 4.5.dp.toPx(),
+                    strokeWidth = activeStroke,
                     cap = StrokeCap.Round
                 )
 
-                // Thumb
                 drawCircle(
                     color = thumbColor,
-                    radius = 9.dp.toPx(),
+                    radius = thumbRadius,
                     center = Offset(centerX, thumbY)
                 )
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(2.dp))
 
         Text(
             text = freqLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (compactMode) 7.5.sp else 11.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
+}
+
+@Composable
+private fun HorizontalAudioControlRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    enabled: Boolean,
+    testTag: String
+) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (enabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = "${(value * 100f).roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (enabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = if (enabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                activeTrackColor = if (enabled) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag)
+        )
+    }
+}
+
+private fun presetLabelRes(preset: EqGenrePreset): Int = when (preset) {
+    EqGenrePreset.FLAT -> R.string.eq_preset_flat
+    EqGenrePreset.POP -> R.string.eq_preset_pop
+    EqGenrePreset.ROCK -> R.string.eq_preset_rock
+    EqGenrePreset.JAZZ -> R.string.eq_preset_jazz
+    EqGenrePreset.HIP_HOP -> R.string.eq_preset_hiphop
+    EqGenrePreset.EDM -> R.string.eq_preset_edm
+    EqGenrePreset.CLASSICAL -> R.string.eq_preset_classical
+    EqGenrePreset.ACOUSTIC -> R.string.eq_preset_acoustic
+    EqGenrePreset.RNB -> R.string.eq_preset_rnb
 }
 
 private fun formatDb(db: Float): String {

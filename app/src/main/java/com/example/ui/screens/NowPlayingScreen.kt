@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -88,8 +85,6 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { dragAccumulated = 0f },
@@ -207,7 +202,7 @@ fun NowPlayingScreen(
                                 },
                                 contentDescription = stringResource(R.string.cd_favorite),
                                 tint = if (uiState.isCurrentFavorite) {
-                                    MplayGold
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
@@ -217,7 +212,7 @@ fun NowPlayingScreen(
                         Text(
                             text = song.title,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MplayGold,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
@@ -326,7 +321,7 @@ fun PlayerTransportControls(
             Icon(
                 imageVector = Icons.Rounded.Shuffle,
                 contentDescription = stringResource(R.string.cd_shuffle),
-                tint = if (shuffleEnabled) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -404,7 +399,7 @@ fun PlayerTransportControls(
                 tint = if (repeatMode == RepeatModeOption.OFF) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
-                    MplayGold
+                    MaterialTheme.colorScheme.primary
                 }
             )
         }

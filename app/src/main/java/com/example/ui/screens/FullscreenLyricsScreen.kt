@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -37,6 +34,10 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,20 +77,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.example.R
 import com.example.data.model.LyricLine
 import com.example.data.model.LyricsMode
-import com.example.data.model.LyricsSource
 import com.example.data.model.Song
 import com.example.ui.components.EditLyricsDialog
 import com.example.ui.components.WaveformScrubber
-import com.example.ui.theme.LyricInactive
-import com.example.ui.theme.LyricTranslationInactive
 import com.example.ui.theme.MplayGold
-import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.MplayGoldBright
 import com.example.ui.viewmodel.PlayerUiState
 import kotlinx.coroutines.launch
 
@@ -101,8 +96,6 @@ fun FullscreenLyricsScreen(
     onSeek: (Long) -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
     onToggleLyricsMode: () -> Unit,
     onToggleSecondaryLine: () -> Unit,
     onPickLrcFile: (Uri) -> Unit,
@@ -119,19 +112,6 @@ fun FullscreenLyricsScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-
-    // Immersive fullscreen: hide status bar & navigation bar while active, restore on exit
-    DisposableEffect(view) {
-        val window = context.findActivity()?.window
-        val insetsController = window?.let { WindowCompat.getInsetsController(it, view) }
-        insetsController?.apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            insetsController?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
 
     // Keep screen on option controlled via settings
     DisposableEffect(view, uiState.settings.keepScreenOnFullscreen) {
@@ -196,7 +176,7 @@ fun FullscreenLyricsScreen(
                 Text(
                     text = song?.title ?: stringResource(R.string.no_track_playing),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -363,38 +343,26 @@ fun FullscreenLyricsScreen(
                     barHeight = 36.dp
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                PlayerTransportControls(
-                    isPlaying = uiState.playback.isPlaying,
-                    shuffleEnabled = uiState.playback.shuffleEnabled,
-                    repeatMode = uiState.playback.repeatMode,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onSkipNext = onSkipNext,
-                    onSkipPrevious = onSkipPrevious,
-                    onToggleShuffle = onToggleShuffle,
-                    onCycleRepeat = onCycleRepeat,
-                    playButtonSize = 60.dp
-                )
-
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Bottom utility bar
+                // Lyrics-only single control row: [Translate/Mode] [Prev] [Play/Pause] [Next] [More]
+                val hasBilingual = doc.lines.any { !it.secondaryText.isNullOrBlank() }
+                val modeButtonActive = (hasBilingual && uiState.showSecondaryLine) ||
+                    (!hasBilingual && uiState.lyricsMode == LyricsMode.SYNCHRONIZED)
+                val primaryAccent = MaterialTheme.colorScheme.primary
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val hasBilingual = doc.lines.any { !it.secondaryText.isNullOrBlank() }
                     Surface(
                         onClick = {
                             if (hasBilingual) onToggleSecondaryLine() else onToggleLyricsMode()
                         },
                         shape = CircleShape,
-                        color = if ((hasBilingual && uiState.showSecondaryLine) ||
-                            (!hasBilingual && uiState.lyricsMode == LyricsMode.SYNCHRONIZED)
-                        ) {
-                            MplayGold.copy(alpha = 0.22f)
+                        color = if (modeButtonActive) {
+                            primaryAccent.copy(alpha = 0.20f)
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
@@ -406,10 +374,8 @@ fun FullscreenLyricsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Translate,
                                 contentDescription = "Toggle lyrics display mode",
-                                tint = if ((hasBilingual && uiState.showSecondaryLine) ||
-                                    (!hasBilingual && uiState.lyricsMode == LyricsMode.SYNCHRONIZED)
-                                ) {
-                                    MplayGold
+                                tint = if (modeButtonActive) {
+                                    primaryAccent
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -418,29 +384,65 @@ fun FullscreenLyricsScreen(
                         }
                     }
 
-                    val modeLabel = if (uiState.lyricsMode == LyricsMode.SYNCHRONIZED) {
-                        stringResource(R.string.lyrics_mode_sync)
-                    } else {
-                        stringResource(R.string.lyrics_mode_static)
-                    }
-                    val sourceLabel = when (doc.source) {
-                        LyricsSource.EXTERNAL_LRC -> doc.languageHint ?: stringResource(R.string.lyrics_source_lrc)
-                        LyricsSource.EMBEDDED -> stringResource(R.string.lyrics_source_embedded)
-                        LyricsSource.NONE -> stringResource(R.string.lyrics_source_none)
+                    IconButton(
+                        onClick = onSkipPrevious,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("control_previous")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.cd_previous),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(32.dp)
+                        )
                     }
 
                     Surface(
-                        onClick = onToggleLyricsMode,
-                        enabled = doc.hasTimestamps,
-                        shape = RoundedCornerShape(16.dp),
+                        onClick = onTogglePlayPause,
+                        shape = CircleShape,
                         color = Color.Transparent,
-                        modifier = Modifier.testTag("lyrics_mode_badge")
+                        modifier = Modifier
+                            .size(60.dp)
+                            .testTag("control_play_pause")
                     ) {
-                        Text(
-                            text = "$modeLabel • $sourceLabel",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(MplayGoldBright, MplayGold)
+                                    ),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.playback.isPlaying) {
+                                    Icons.Rounded.Pause
+                                } else {
+                                    Icons.Rounded.PlayArrow
+                                },
+                                contentDescription = stringResource(
+                                    if (uiState.playback.isPlaying) R.string.cd_pause else R.string.cd_play
+                                ),
+                                tint = Color(0xFF141106),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onSkipNext,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("control_next")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.cd_next),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(32.dp)
                         )
                     }
 
@@ -520,11 +522,14 @@ private fun LyricLineItem(
         return
     }
 
+    val onBg = MaterialTheme.colorScheme.onBackground
+    val accent = MaterialTheme.colorScheme.primary
+
     val primaryColor by animateColorAsState(
         targetValue = when {
-            !isSynchronized -> TextPrimary.copy(alpha = 0.92f)
-            isActive -> TextPrimary
-            else -> LyricInactive
+            !isSynchronized -> onBg.copy(alpha = 0.92f)
+            isActive -> onBg
+            else -> onBg.copy(alpha = 0.38f)
         },
         animationSpec = tween(durationMillis = 240),
         label = "lyricPrimaryColor"
@@ -532,9 +537,9 @@ private fun LyricLineItem(
 
     val secondaryColor by animateColorAsState(
         targetValue = when {
-            !isSynchronized -> MplayGold.copy(alpha = 0.85f)
-            isActive -> MplayGold
-            else -> LyricTranslationInactive
+            !isSynchronized -> accent.copy(alpha = 0.85f)
+            isActive -> accent
+            else -> accent.copy(alpha = 0.45f)
         },
         animationSpec = tween(durationMillis = 240),
         label = "lyricSecondaryColor"
@@ -601,7 +606,7 @@ private fun LyricsEmptyState(
         Text(
             text = stringResource(R.string.lyrics_empty_title),
             style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -809,10 +814,4 @@ private fun LyricsOptionsBottomSheet(
             }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

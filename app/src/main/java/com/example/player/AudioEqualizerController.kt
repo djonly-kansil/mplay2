@@ -1,5 +1,6 @@
 package com.example.player
 
+import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.util.Log
@@ -18,6 +19,7 @@ class AudioEqualizerController {
     private var currentMode: EqBandMode? = null
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var legacyEqualizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
     private var lastSettings: EqualizerSettings = EqualizerSettings()
 
     fun attachAudioSession(sessionId: Int) {
@@ -37,8 +39,10 @@ class AudioEqualizerController {
         if (needsRecreate) {
             releaseEffects()
             createEffectForMode(sessionId, settings.activeMode)
+            createBassBoost(sessionId)
             currentMode = settings.activeMode
         }
+        applySubwoofer(settings)
 
         val activeGains = settings.activeBands
         val activeFreqs = EqualizerSettings.frequenciesFor(settings.activeMode)
@@ -121,6 +125,27 @@ class AudioEqualizerController {
         }.getOrNull()
     }
 
+    private fun createBassBoost(sessionId: Int) {
+        bassBoost = runCatching {
+            BassBoost(0, sessionId)
+        }.onFailure { err ->
+            Log.w(TAG, "BassBoost unavailable: ${err.message}")
+        }.getOrNull()
+    }
+
+    private fun applySubwoofer(settings: EqualizerSettings) {
+        val boost = bassBoost ?: return
+        runCatching {
+            val strength = (settings.subwooferLevel.coerceIn(0f, 1f) * 1000f).toInt().coerceIn(0, 1000)
+            if (boost.strengthSupported) {
+                boost.setStrength(strength.toShort())
+            }
+            boost.enabled = settings.isEnabled && strength > 0
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to update BassBoost: ${err.message}")
+        }
+    }
+
     private fun buildDynamicsProcessing(sessionId: Int, bandCount: Int): DynamicsProcessing {
         val config = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
@@ -178,6 +203,8 @@ class AudioEqualizerController {
         dynamicsProcessing = null
         runCatching { legacyEqualizer?.release() }
         legacyEqualizer = null
+        runCatching { bassBoost?.release() }
+        bassBoost = null
     }
 
     companion object {

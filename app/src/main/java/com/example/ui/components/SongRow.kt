@@ -43,11 +43,12 @@ fun SongRow(
     isMarked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                if (isMarkMode && isMarked) MplayGold.copy(alpha = 0.12f) else Color.Transparent
+                if (isMarkMode && isMarked) primaryAccent.copy(alpha = 0.12f) else Color.Transparent
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -65,8 +66,8 @@ fun SongRow(
                 text = song.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = when {
-                    isMarkMode && isMarked -> MplayGold
-                    isPlaying -> MplayGold
+                    isMarkMode && isMarked -> primaryAccent
+                    isPlaying -> primaryAccent
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 maxLines = 1,
@@ -88,7 +89,7 @@ fun SongRow(
                 Icon(
                     imageVector = if (isMarked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = stringResource(R.string.action_mark),
-                    tint = if (isMarked) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (isMarked) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
@@ -99,7 +100,7 @@ fun SongRow(
                 Icon(
                     imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = stringResource(R.string.cd_favorite),
-                    tint = if (isFavorite) MplayGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (isFavorite) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }

@@ -26,9 +26,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.MplayGold
-import com.example.ui.theme.TextDimmed
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun WaveformScrubber(
@@ -38,8 +35,8 @@ fun WaveformScrubber(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     barHeight: Dp = 44.dp,
-    activeColor: Color = MplayGold,
-    inactiveColor: Color = TextDimmed.copy(alpha = 0.55f)
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 ) {
     val bars = remember(waveform) {
         if (waveform.isNotEmpty()) waveform else List(64) { 0.4f }
@@ -126,7 +123,7 @@ fun WaveformScrubber(
             Text(
                 text = formatTimeMs(durationMs),
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

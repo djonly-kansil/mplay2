@@ -236,6 +236,27 @@ class PlaybackController(
         }
     }
 
+    fun removeSongFromQueueById(songId: Long) {
+        val mediaController = controller ?: return
+        val targetId = songId.toString()
+        val indices = buildList {
+            for (i in 0 until mediaController.mediaItemCount) {
+                if (mediaController.getMediaItemAt(i).mediaId == targetId) {
+                    add(i)
+                }
+            }
+        }
+        if (indices.isEmpty()) return
+        for (idx in indices.asReversed()) {
+            mediaController.removeMediaItem(idx)
+        }
+        if (mediaController.mediaItemCount == 0) {
+            mediaController.stop()
+            mediaController.clearMediaItems()
+        }
+        syncFromController()
+    }
+
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         val mediaController = controller ?: return
         val count = mediaController.mediaItemCount

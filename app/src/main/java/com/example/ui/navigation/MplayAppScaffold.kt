@@ -24,13 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -153,8 +153,8 @@ fun MplayAppScaffold(
         listOf(
             BottomTabItem(RouteHome, R.string.nav_home, Icons.Rounded.Home),
             BottomTabItem(RouteSongs, R.string.nav_songs, Icons.Rounded.MusicNote),
+            BottomTabItem(RouteNowPlaying, R.string.nav_main, Icons.Rounded.PlayCircle),
             BottomTabItem(RouteAlbums, R.string.nav_albums, Icons.Rounded.Album),
-            BottomTabItem(RoutePlaylists, R.string.nav_playlists, Icons.AutoMirrored.Rounded.PlaylistPlay),
             BottomTabItem(RouteEqualiser, R.string.nav_equaliser, Icons.Rounded.GraphicEq)
         )
     }
@@ -164,8 +164,8 @@ fun MplayAppScaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            if (!isFullPlayerRoute) {
-                Column {
+            Column {
+                if (!isFullPlayerRoute) {
                     val markedSongs = libraryState.markedSongsToPlay
                     AnimatedVisibility(
                         visible = libraryState.markedItemsCount > 0 && markedSongs.isNotEmpty(),
@@ -194,57 +194,62 @@ fun MplayAppScaffold(
                             onSkipNext = playerViewModel::skipNext
                         )
                     }
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        bottomTabs.forEach { tab ->
-                            val selected = when (tab.route) {
-                                RouteHome -> destination?.hasRoute<RouteHome>() == true ||
-                                    destination?.hasRoute<RouteFolders>() == true ||
-                                    destination?.hasRoute<RouteFolderDetail>() == true ||
-                                    destination?.hasRoute<RouteArtists>() == true ||
-                                    destination?.hasRoute<RouteArtistDetail>() == true ||
-                                    destination?.hasRoute<RouteFavorites>() == true
-                                RouteSongs -> destination?.hasRoute<RouteSongs>() == true
-                                RouteAlbums -> destination?.hasRoute<RouteAlbums>() == true ||
-                                    destination?.hasRoute<RouteAlbumDetail>() == true
-                                RoutePlaylists -> destination?.hasRoute<RoutePlaylists>() == true ||
-                                    destination?.hasRoute<RoutePlaylistDetail>() == true
-                                RouteEqualiser -> destination?.hasRoute<RouteEqualiser>() == true
-                                else -> false
-                            }
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = stringResource(tab.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MplayGold,
-                                    selectedTextColor = MplayGold,
-                                    indicatorColor = MplayGold.copy(alpha = 0.16f),
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
+                }
+
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    bottomTabs.forEach { tab ->
+                        val selected = when (tab.route) {
+                            RouteHome -> destination?.hasRoute<RouteHome>() == true ||
+                                destination?.hasRoute<RouteFolders>() == true ||
+                                destination?.hasRoute<RouteFolderDetail>() == true ||
+                                destination?.hasRoute<RouteArtists>() == true ||
+                                destination?.hasRoute<RouteArtistDetail>() == true ||
+                                destination?.hasRoute<RoutePlaylists>() == true ||
+                                destination?.hasRoute<RoutePlaylistDetail>() == true ||
+                                destination?.hasRoute<RouteFavorites>() == true
+                            RouteSongs -> destination?.hasRoute<RouteSongs>() == true
+                            RouteNowPlaying -> destination?.hasRoute<RouteNowPlaying>() == true ||
+                                destination?.hasRoute<RouteFullscreenLyrics>() == true
+                            RouteAlbums -> destination?.hasRoute<RouteAlbums>() == true ||
+                                destination?.hasRoute<RouteAlbumDetail>() == true
+                            RouteEqualiser -> destination?.hasRoute<RouteEqualiser>() == true
+                            else -> false
                         }
+                        val accent = MaterialTheme.colorScheme.primary
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = stringResource(tab.labelRes)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(tab.labelRes),
+                                    maxLines = 1
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = accent,
+                                selectedTextColor = accent,
+                                indicatorColor = accent.copy(alpha = 0.16f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier.testTag("nav_tab_${tab.route::class.simpleName}")
+                        )
                     }
                 }
             }
@@ -253,7 +258,7 @@ fun MplayAppScaffold(
         NavHost(
             navController = navController,
             startDestination = RouteHome,
-            modifier = if (isFullPlayerRoute) Modifier.fillMaxSize() else Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding)
         ) {
             composable<RouteHome> {
                 HomeScreen(
@@ -451,6 +456,9 @@ fun MplayAppScaffold(
                     onSetEnabled = settingsViewModel::setEqualizerEnabled,
                     onSelectMode = settingsViewModel::setEqualizerMode,
                     onBandGainChange = settingsViewModel::setEqualizerBandGain,
+                    onApplyPreset = settingsViewModel::applyEqualizerPreset,
+                    onSetVolume = settingsViewModel::setEqualizerVolume,
+                    onSetSubwoofer = settingsViewModel::setEqualizerSubwoofer,
                     onResetMode = settingsViewModel::resetEqualizerMode
                 )
             }
@@ -473,7 +481,14 @@ fun MplayAppScaffold(
             composable<RouteNowPlaying> {
                 NowPlayingScreen(
                     uiState = playerState,
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(RouteHome) {
+                                popUpTo(navController.graph.findStartDestination().id)
+                                launchSingleTop = true
+                            }
+                        }
+                    },
                     onOpenFullscreenLyrics = {
                         navController.navigate(RouteFullscreenLyrics) { launchSingleTop = true }
                     },
@@ -505,8 +520,6 @@ fun MplayAppScaffold(
                     onSeek = playerViewModel::seekTo,
                     onSkipNext = playerViewModel::skipNext,
                     onSkipPrevious = playerViewModel::skipPrevious,
-                    onToggleShuffle = playerViewModel::toggleShuffle,
-                    onCycleRepeat = playerViewModel::cycleRepeatMode,
                     onToggleLyricsMode = playerViewModel::toggleLyricsMode,
                     onToggleSecondaryLine = playerViewModel::toggleSecondaryLine,
                     onPickLrcFile = { uri ->
@@ -533,6 +546,9 @@ fun MplayAppScaffold(
         }
     }
 
+    val deletedToast = stringResource(R.string.song_deleted_toast)
+    val deleteFailedToast = stringResource(R.string.song_delete_failed_toast)
+
     songOptionsTarget?.let { (song, playlistId) ->
         SongOptionsSheet(
             song = song,
@@ -554,6 +570,13 @@ fun MplayAppScaffold(
                     val tags = playerViewModel.loadEditableTags(song)
                     editMetadataTarget = song to tags
                 }
+            },
+            onDeleteFromSystem = {
+                playerViewModel.requestDeleteSong(
+                    song = song,
+                    successMsg = deletedToast,
+                    failMsg = deleteFailedToast
+                )
             },
             onAddToPlaylist = { targetPlaylistId ->
                 libraryViewModel.addSongToPlaylist(targetPlaylistId, song.id)

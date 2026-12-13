@@ -7,6 +7,7 @@ import com.example.BuildConfig
 import com.example.data.library.MusicLibraryRepository
 import com.example.data.model.DarkThemeStyle
 import com.example.data.model.EqBandMode
+import com.example.data.model.EqGenrePreset
 import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricsMode
 import com.example.data.model.SortOption
@@ -92,6 +93,18 @@ class SettingsViewModel(
 
     fun resetEqualizerMode(mode: EqBandMode) {
         viewModelScope.launch { settingsRepository.resetEqualizerMode(mode) }
+    }
+
+    fun applyEqualizerPreset(mode: EqBandMode, preset: EqGenrePreset) {
+        viewModelScope.launch { settingsRepository.applyEqualizerPreset(mode, preset) }
+    }
+
+    fun setEqualizerVolume(volume: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerVolume(volume) }
+    }
+
+    fun setEqualizerSubwoofer(level: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerSubwoofer(level) }
     }
 
     fun refreshLibrary() {

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -324,6 +325,7 @@ fun SongOptionsSheet(
     onToggleFavorite: () -> Unit,
     onAddToQueue: () -> Unit,
     onEditMetadata: () -> Unit,
+    onDeleteFromSystem: () -> Unit,
     onAddToPlaylist: (Long) -> Unit,
     onCreatePlaylistAndAdd: (String) -> Unit,
     onDismiss: () -> Unit
@@ -432,6 +434,22 @@ fun SongOptionsSheet(
                     }
                 )
             }
+
+            SheetActionRow(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteForever,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                label = stringResource(R.string.action_delete_song_system),
+                onClick = {
+                    onDismiss()
+                    onDeleteFromSystem()
+                },
+                modifier = Modifier.testTag("song_option_delete_system")
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
             Text(

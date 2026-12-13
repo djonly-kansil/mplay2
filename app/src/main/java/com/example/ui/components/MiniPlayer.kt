@@ -47,6 +47,7 @@ fun MiniPlayer(
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -62,7 +63,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp),
-                color = MplayGold,
+                color = primaryAccent,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
             )
             Row(
@@ -105,11 +106,11 @@ fun MiniPlayer(
                         contentDescription = stringResource(
                             if (playbackState.isPlaying) R.string.cd_pause else R.string.cd_play
                         ),
-                        tint = MplayGold,
+                        tint = primaryAccent,
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(MplayGold.copy(alpha = 0.14f))
+                            .background(primaryAccent.copy(alpha = 0.14f))
                             .padding(2.dp)
                     )
                 }

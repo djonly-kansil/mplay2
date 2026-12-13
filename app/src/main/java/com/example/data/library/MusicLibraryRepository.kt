@@ -156,4 +156,10 @@ class MusicLibraryRepository(
     }
 
     suspend fun toggleFavorite(songId: Long): Boolean = playlistDao.toggleFavorite(songId)
+
+    suspend fun cleanupDeletedSong(songId: Long) {
+        playlistDao.removeSongFromAllPlaylists(songId)
+        playlistDao.removeFavorite(songId)
+        playlistDao.deleteLinkedLyrics(songId)
+    }
 }

@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.DarkThemeStyle
 import com.example.data.model.EqBandMode
+import com.example.data.model.EqGenrePreset
 import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricsMode
 import com.example.data.model.RepeatModeOption
@@ -63,6 +64,8 @@ class SettingsRepository(private val context: Context) {
         val EQ_BANDS_3 = stringPreferencesKey("eq_bands_3")
         val EQ_BANDS_10 = stringPreferencesKey("eq_bands_10")
         val EQ_BANDS_31 = stringPreferencesKey("eq_bands_31")
+        val EQ_VOLUME_LEVEL = floatPreferencesKey("eq_volume_level")
+        val EQ_SUBWOOFER_LEVEL = floatPreferencesKey("eq_subwoofer_level")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data
@@ -114,7 +117,9 @@ class SettingsRepository(private val context: Context) {
                     ?: EqBandMode.BANDS_10,
                 bands3 = parseBandLevels(prefs[Keys.EQ_BANDS_3], 3),
                 bands10 = parseBandLevels(prefs[Keys.EQ_BANDS_10], 10),
-                bands31 = parseBandLevels(prefs[Keys.EQ_BANDS_31], 31)
+                bands31 = parseBandLevels(prefs[Keys.EQ_BANDS_31], 31),
+                volumeLevel = (prefs[Keys.EQ_VOLUME_LEVEL] ?: 1.0f).coerceIn(0f, 1f),
+                subwooferLevel = (prefs[Keys.EQ_SUBWOOFER_LEVEL] ?: 0.0f).coerceIn(0f, 1f)
             )
         }
 
@@ -183,6 +188,26 @@ class SettingsRepository(private val context: Context) {
         val key = keyForMode(mode)
         context.settingsDataStore.edit { prefs ->
             prefs[key] = serializeBandLevels(List(mode.bandCount) { 0f })
+        }
+    }
+
+    suspend fun applyEqualizerPreset(mode: EqBandMode, preset: EqGenrePreset) {
+        val key = keyForMode(mode)
+        val gains = preset.gainsForMode(mode)
+        context.settingsDataStore.edit { prefs ->
+            prefs[key] = serializeBandLevels(gains)
+        }
+    }
+
+    suspend fun setEqualizerVolume(volume: Float) {
+        context.settingsDataStore.edit {
+            it[Keys.EQ_VOLUME_LEVEL] = volume.coerceIn(0f, 1f)
+        }
+    }
+
+    suspend fun setEqualizerSubwoofer(level: Float) {
+        context.settingsDataStore.edit {
+            it[Keys.EQ_SUBWOOFER_LEVEL] = level.coerceIn(0f, 1f)
         }
     }
 
