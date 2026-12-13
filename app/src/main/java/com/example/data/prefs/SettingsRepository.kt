@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.DarkThemeStyle
+import com.example.data.model.EqBandMode
+import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricsMode
 import com.example.data.model.RepeatModeOption
 import com.example.data.model.SortOption
@@ -55,6 +57,12 @@ class SettingsRepository(private val context: Context) {
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
         val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
         val REPEAT_MODE = stringPreferencesKey("repeat_mode")
+
+        val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
+        val EQ_BAND_MODE = stringPreferencesKey("eq_band_mode")
+        val EQ_BANDS_3 = stringPreferencesKey("eq_bands_3")
+        val EQ_BANDS_10 = stringPreferencesKey("eq_bands_10")
+        val EQ_BANDS_31 = stringPreferencesKey("eq_bands_31")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data
@@ -91,6 +99,22 @@ class SettingsRepository(private val context: Context) {
                 repeatMode = prefs[Keys.REPEAT_MODE]
                     ?.let { runCatching { RepeatModeOption.valueOf(it) }.getOrNull() }
                     ?: RepeatModeOption.OFF
+            )
+        }
+
+    val equalizerFlow: Flow<EqualizerSettings> = context.settingsDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { prefs ->
+            EqualizerSettings(
+                isEnabled = prefs[Keys.EQ_ENABLED] ?: false,
+                activeMode = prefs[Keys.EQ_BAND_MODE]
+                    ?.let { runCatching { EqBandMode.valueOf(it) }.getOrNull() }
+                    ?: EqBandMode.BANDS_10,
+                bands3 = parseBandLevels(prefs[Keys.EQ_BANDS_3], 3),
+                bands10 = parseBandLevels(prefs[Keys.EQ_BANDS_10], 10),
+                bands31 = parseBandLevels(prefs[Keys.EQ_BANDS_31], 31)
             )
         }
 
@@ -134,5 +158,53 @@ class SettingsRepository(private val context: Context) {
             it[Keys.SHUFFLE_ENABLED] = shuffleEnabled
             it[Keys.REPEAT_MODE] = repeatMode.name
         }
+    }
+
+    suspend fun setEqualizerEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.EQ_ENABLED] = enabled }
+    }
+
+    suspend fun setEqualizerMode(mode: EqBandMode) {
+        context.settingsDataStore.edit { it[Keys.EQ_BAND_MODE] = mode.name }
+    }
+
+    suspend fun setEqualizerBandGain(mode: EqBandMode, bandIndex: Int, gainDb: Float) {
+        val key = keyForMode(mode)
+        context.settingsDataStore.edit { prefs ->
+            val current = parseBandLevels(prefs[key], mode.bandCount).toMutableList()
+            if (bandIndex in current.indices) {
+                current[bandIndex] = gainDb.coerceIn(MIN_EQ_DB, MAX_EQ_DB)
+                prefs[key] = serializeBandLevels(current)
+            }
+        }
+    }
+
+    suspend fun resetEqualizerMode(mode: EqBandMode) {
+        val key = keyForMode(mode)
+        context.settingsDataStore.edit { prefs ->
+            prefs[key] = serializeBandLevels(List(mode.bandCount) { 0f })
+        }
+    }
+
+    private fun keyForMode(mode: EqBandMode): Preferences.Key<String> = when (mode) {
+        EqBandMode.BANDS_3 -> Keys.EQ_BANDS_3
+        EqBandMode.BANDS_10 -> Keys.EQ_BANDS_10
+        EqBandMode.BANDS_31 -> Keys.EQ_BANDS_31
+    }
+
+    companion object {
+        const val MIN_EQ_DB = -15f
+        const val MAX_EQ_DB = 15f
+
+        fun parseBandLevels(raw: String?, expectedSize: Int): List<Float> {
+            if (raw.isNullOrBlank()) return List(expectedSize) { 0f }
+            val parsed = raw.split(",").mapNotNull { it.trim().toFloatOrNull()?.coerceIn(MIN_EQ_DB, MAX_EQ_DB) }
+            return List(expectedSize) { idx -> parsed.getOrElse(idx) { 0f } }
+        }
+
+        fun serializeBandLevels(levels: List<Float>): String =
+            levels.joinToString(",") { value ->
+                String.format(java.util.Locale.US, "%.2f", value.coerceIn(MIN_EQ_DB, MAX_EQ_DB))
+            }
     }
 }

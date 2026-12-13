@@ -1,10 +1,15 @@
 package com.example.ui.viewmodel
 
+import android.content.IntentSender
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.library.AudioTagEditor
+import com.example.data.library.EditableSongTags
 import com.example.data.library.MusicLibraryRepository
+import com.example.data.library.TagWriteOutcome
+import com.example.data.model.AudioMetadataEdit
 import com.example.data.model.LyricsDocument
 import com.example.data.model.LyricsMode
 import com.example.data.model.LyricsSource
@@ -26,6 +31,26 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+sealed interface PendingTagWriteAction {
+    val intentSender: IntentSender
+
+    data class Metadata(
+        val song: Song,
+        val edit: AudioMetadataEdit,
+        val successMsg: String,
+        val failMsg: String,
+        override val intentSender: IntentSender
+    ) : PendingTagWriteAction
+
+    data class Lyrics(
+        val song: Song,
+        val lyricsText: String,
+        val successMsg: String,
+        val failMsg: String,
+        override val intentSender: IntentSender
+    ) : PendingTagWriteAction
+}
+
 data class PlayerUiState(
     val playback: PlaybackState = PlaybackState(),
     val lyrics: LyricsDocument = LyricsDocument(source = LyricsSource.NONE),
@@ -35,14 +60,17 @@ data class PlayerUiState(
     val isLoadingLyrics: Boolean = false,
     val isCurrentFavorite: Boolean = false,
     val settings: AppSettings = AppSettings(),
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val pendingTagWrite: PendingTagWriteAction? = null,
+    val isSavingTag: Boolean = false
 )
 
 class PlayerViewModel(
     private val playbackController: PlaybackController,
     private val libraryRepository: MusicLibraryRepository,
     private val lyricsRepository: LyricsRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val audioTagEditor: AudioTagEditor
 ) : ViewModel() {
 
     private val _lyrics = MutableStateFlow(LyricsDocument(source = LyricsSource.NONE))
@@ -50,6 +78,8 @@ class PlayerViewModel(
     private val _showSecondaryLine = MutableStateFlow(true)
     private val _isLoadingLyrics = MutableStateFlow(false)
     private val _statusMessage = MutableStateFlow<String?>(null)
+    private val _pendingTagWrite = MutableStateFlow<PendingTagWriteAction?>(null)
+    private val _isSavingTag = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -85,7 +115,9 @@ class PlayerViewModel(
         _isLoadingLyrics,
         libraryRepository.favoriteSongIds,
         settingsRepository.settingsFlow,
-        _statusMessage
+        _statusMessage,
+        _pendingTagWrite,
+        _isSavingTag
     ) { values ->
         val playback = values[0] as PlaybackState
         val doc = values[1] as LyricsDocument
@@ -96,6 +128,8 @@ class PlayerViewModel(
         val favIds = values[5] as Set<Long>
         val settings = values[6] as AppSettings
         val message = values[7] as String?
+        val pendingWrite = values[8] as PendingTagWriteAction?
+        val savingTag = values[9] as Boolean
 
         val effectiveMode = if (doc.hasTimestamps) mode else LyricsMode.STATIC
         val activeIdx = if (effectiveMode == LyricsMode.SYNCHRONIZED) {
@@ -114,7 +148,9 @@ class PlayerViewModel(
             isLoadingLyrics = loading,
             isCurrentFavorite = isFav,
             settings = settings,
-            statusMessage = message
+            statusMessage = message,
+            pendingTagWrite = pendingWrite,
+            isSavingTag = savingTag
         )
     }.stateIn(
         scope = viewModelScope,
@@ -212,6 +248,106 @@ class PlayerViewModel(
         }
     }
 
+    suspend fun loadEditableTags(song: Song): EditableSongTags {
+        val tags = audioTagEditor.readTags(song)
+        if (tags.lyrics.isNotBlank()) return tags
+        // If audio file has no embedded tag yet, prefill from currently displayed lyrics if available
+        val currentDoc = if (uiState.value.playback.currentSong?.id == song.id) _lyrics.value else null
+        val prefill = currentDoc?.takeIf { !it.isEmpty }?.toRawLrcOrPlain().orEmpty()
+        return tags.copy(lyrics = prefill)
+    }
+
+    fun saveSongMetadata(
+        song: Song,
+        edit: AudioMetadataEdit,
+        successMsg: String,
+        failMsg: String
+    ) {
+        viewModelScope.launch {
+            _isSavingTag.value = true
+            try {
+                when (val outcome = audioTagEditor.writeMetadata(song, edit)) {
+                    is TagWriteOutcome.Success -> {
+                        libraryRepository.rescanLibrary()
+                        _statusMessage.value = successMsg
+                    }
+                    is TagWriteOutcome.NeedsWritePermission -> {
+                        _pendingTagWrite.value = PendingTagWriteAction.Metadata(
+                            song = song,
+                            edit = edit,
+                            successMsg = successMsg,
+                            failMsg = failMsg,
+                            intentSender = outcome.intentSender
+                        )
+                    }
+                    is TagWriteOutcome.Error -> {
+                        _statusMessage.value = "$failMsg (${outcome.message})"
+                    }
+                }
+            } finally {
+                _isSavingTag.value = false
+            }
+        }
+    }
+
+    fun saveSongLyrics(
+        song: Song,
+        lyricsText: String,
+        successMsg: String,
+        failMsg: String
+    ) {
+        viewModelScope.launch {
+            _isSavingTag.value = true
+            try {
+                when (val outcome = audioTagEditor.writeLyrics(song, lyricsText)) {
+                    is TagWriteOutcome.Success -> {
+                        lyricsRepository.unlinkManualLrc(song.id)
+                        val parsed = LrcParser.parse(
+                            rawText = lyricsText,
+                            source = LyricsSource.EMBEDDED
+                        )
+                        if (uiState.value.playback.currentSong?.id == song.id) {
+                            _lyrics.value = parsed
+                            val preferred = settingsRepository.settingsFlow.first().defaultLyricsMode
+                            _lyricsMode.value = if (parsed.hasTimestamps) preferred else LyricsMode.STATIC
+                        }
+                        _statusMessage.value = successMsg
+                    }
+                    is TagWriteOutcome.NeedsWritePermission -> {
+                        _pendingTagWrite.value = PendingTagWriteAction.Lyrics(
+                            song = song,
+                            lyricsText = lyricsText,
+                            successMsg = successMsg,
+                            failMsg = failMsg,
+                            intentSender = outcome.intentSender
+                        )
+                    }
+                    is TagWriteOutcome.Error -> {
+                        _statusMessage.value = "$failMsg (${outcome.message})"
+                    }
+                }
+            } finally {
+                _isSavingTag.value = false
+            }
+        }
+    }
+
+    fun onWritePermissionResult(granted: Boolean, deniedMsg: String) {
+        val pending = _pendingTagWrite.value
+        _pendingTagWrite.value = null
+        if (pending == null) return
+        if (!granted) {
+            _statusMessage.value = deniedMsg
+            return
+        }
+        when (pending) {
+            is PendingTagWriteAction.Metadata ->
+                saveSongMetadata(pending.song, pending.edit, pending.successMsg, pending.failMsg)
+            is PendingTagWriteAction.Lyrics ->
+                saveSongLyrics(pending.song, pending.lyricsText, pending.successMsg, pending.failMsg)
+        }
+    }
+
     fun setLyricsFontSize(sizeSp: Float) {
         viewModelScope.launch { settingsRepository.setLyricsFontSize(sizeSp) }
     }
@@ -228,11 +364,28 @@ class PlayerViewModel(
         _statusMessage.value = null
     }
 
+    private fun LyricsDocument.toRawLrcOrPlain(): String {
+        return lines.joinToString("\n") { line ->
+            val tsPrefix = line.timestampMs?.let { ms ->
+                val mins = ms / 60_000L
+                val secs = (ms % 60_000L) / 1000L
+                val cs = (ms % 1000L) / 10L
+                String.format(java.util.Locale.US, "[%02d:%02d.%02d]", mins, secs, cs)
+            }.orEmpty()
+            if (line.secondaryText.isNullOrBlank()) {
+                "$tsPrefix${line.primaryText}"
+            } else {
+                "$tsPrefix${line.primaryText}\n$tsPrefix${line.secondaryText}"
+            }
+        }
+    }
+
     class Factory(
         private val playbackController: PlaybackController,
         private val libraryRepository: MusicLibraryRepository,
         private val lyricsRepository: LyricsRepository,
-        private val settingsRepository: SettingsRepository
+        private val settingsRepository: SettingsRepository,
+        private val audioTagEditor: AudioTagEditor
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -240,7 +393,8 @@ class PlayerViewModel(
                 playbackController,
                 libraryRepository,
                 lyricsRepository,
-                settingsRepository
+                settingsRepository,
+                audioTagEditor
             ) as T
         }
     }

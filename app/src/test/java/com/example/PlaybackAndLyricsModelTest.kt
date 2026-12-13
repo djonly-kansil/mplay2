@@ -1,9 +1,12 @@
 package com.example
 
+import com.example.data.model.EqBandMode
+import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricLine
 import com.example.data.model.LyricsDocument
 import com.example.data.model.LyricsSource
 import com.example.data.model.RepeatModeOption
+import com.example.data.prefs.SettingsRepository
 import com.example.player.PlaybackState
 import com.example.ui.components.formatTimeMs
 import org.junit.Assert.assertEquals
@@ -40,5 +43,26 @@ class PlaybackAndLyricsModelTest {
         assertEquals(0L, state.positionMs)
         assertEquals(RepeatModeOption.OFF, state.repeatMode)
         assertTrue(state.queue.isEmpty())
+    }
+
+    @Test
+    fun `EqualizerSettings keeps 3 10 and 31 band presets isolated and clamps dB`() {
+        val eq = EqualizerSettings(
+            isEnabled = true,
+            activeMode = EqBandMode.BANDS_31,
+            bands3 = listOf(4f, 0f, -2f),
+            bands10 = List(10) { idx -> (idx - 5).toFloat() },
+            bands31 = List(31) { 1.5f }
+        )
+
+        assertEquals(listOf(4f, 0f, -2f), eq.bandsFor(EqBandMode.BANDS_3))
+        assertEquals(10, eq.bandsFor(EqBandMode.BANDS_10).size)
+        assertEquals(31, eq.activeBands.size)
+
+        val serialized = SettingsRepository.serializeBandLevels(listOf(25f, -30f, 3.5f))
+        val parsed = SettingsRepository.parseBandLevels(serialized, 3)
+        assertEquals(listOf(15f, -15f, 3.5f), parsed)
+        assertEquals("1k", EqualizerSettings.formatFrequency(1000f))
+        assertEquals("31.5", EqualizerSettings.formatFrequency(31.5f))
     }
 }

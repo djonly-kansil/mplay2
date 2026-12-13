@@ -22,6 +22,22 @@ import java.nio.charset.StandardCharsets
 class EmbeddedLyricsReader(private val context: Context) {
 
     suspend fun extractLyrics(audioUri: Uri): String? = withContext(Dispatchers.IO) {
+        val fromTagLib = runCatching {
+            context.contentResolver.openFileDescriptor(audioUri, "r")?.use { pfd ->
+                val map = com.kyant.taglib.TagLib.getMetadata(pfd.dup().detachFd(), false)?.propertyMap
+                if (map != null) {
+                    val preferredKeys = listOf("LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "LYRIC")
+                    preferredKeys.firstNotNullOfOrNull { key ->
+                        map.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }
+                            ?.value?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+                    }
+                } else null
+            }
+        }.getOrNull()
+        if (!fromTagLib.isNullOrBlank()) {
+            return@withContext fromTagLib
+        }
+
         val headerBytes = readBoundedHeader(audioUri)
         if (headerBytes != null && headerBytes.size >= 12) {
             val fromTags = parseContainerBytes(headerBytes)

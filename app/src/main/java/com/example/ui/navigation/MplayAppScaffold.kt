@@ -1,34 +1,63 @@
 package com.example.ui.navigation
 
+import android.app.Activity
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -38,14 +67,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.R
+import com.example.data.library.EditableSongTags
 import com.example.data.model.Song
+import com.example.ui.components.EditMetadataDialog
 import com.example.ui.components.MiniPlayer
 import com.example.ui.components.QueueBottomSheet
 import com.example.ui.components.SongOptionsSheet
 import com.example.ui.screens.AlbumsScreen
 import com.example.ui.screens.ArtistsScreen
 import com.example.ui.screens.CollectionSongsDetailScreen
+import com.example.ui.screens.EqualiserScreen
 import com.example.ui.screens.FavoritesScreen
+import com.example.ui.screens.FolderDetailScreen
+import com.example.ui.screens.FoldersScreen
 import com.example.ui.screens.FullscreenLyricsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NowPlayingScreen
@@ -55,6 +89,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.theme.MplayGold
 import com.example.ui.viewmodel.LibraryViewModel
+import com.example.ui.viewmodel.MarkScope
 import com.example.ui.viewmodel.PlayerViewModel
 import com.example.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -83,7 +118,33 @@ fun MplayAppScaffold(
     val scope = rememberCoroutineScope()
 
     var songOptionsTarget by remember { mutableStateOf<Pair<Song, Long?>?>(null) }
+    var editMetadataTarget by remember { mutableStateOf<Pair<Song, EditableSongTags>?>(null) }
     var showQueueSheet by remember { mutableStateOf(false) }
+
+    val deniedMsg = stringResource(R.string.tag_write_denied_toast)
+    val writePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        playerViewModel.onWritePermissionResult(
+            granted = result.resultCode == Activity.RESULT_OK,
+            deniedMsg = deniedMsg
+        )
+    }
+
+    LaunchedEffect(playerState.pendingTagWrite) {
+        val pending = playerState.pendingTagWrite ?: return@LaunchedEffect
+        writePermissionLauncher.launch(
+            IntentSenderRequest.Builder(pending.intentSender).build()
+        )
+    }
+
+    LaunchedEffect(playerState.statusMessage) {
+        val msg = playerState.statusMessage
+        if (!msg.isNullOrBlank() && destination?.hasRoute<RouteFullscreenLyrics>() != true) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            playerViewModel.clearStatusMessage()
+        }
+    }
 
     val isFullPlayerRoute = destination?.hasRoute<RouteNowPlaying>() == true ||
         destination?.hasRoute<RouteFullscreenLyrics>() == true
@@ -94,7 +155,7 @@ fun MplayAppScaffold(
             BottomTabItem(RouteSongs, R.string.nav_songs, Icons.Rounded.MusicNote),
             BottomTabItem(RouteAlbums, R.string.nav_albums, Icons.Rounded.Album),
             BottomTabItem(RoutePlaylists, R.string.nav_playlists, Icons.AutoMirrored.Rounded.PlaylistPlay),
-            BottomTabItem(RouteFavorites, R.string.nav_favorites, Icons.Rounded.Favorite)
+            BottomTabItem(RouteEqualiser, R.string.nav_equaliser, Icons.Rounded.GraphicEq)
         )
     }
 
@@ -105,6 +166,22 @@ fun MplayAppScaffold(
         bottomBar = {
             if (!isFullPlayerRoute) {
                 Column {
+                    val markedSongs = libraryState.markedSongsToPlay
+                    AnimatedVisibility(
+                        visible = libraryState.markedItemsCount > 0 && markedSongs.isNotEmpty(),
+                        enter = fadeIn() + slideInVertically { it / 2 },
+                        exit = fadeOut() + slideOutVertically { it / 2 }
+                    ) {
+                        MarkedPlayNotificationBar(
+                            markedCount = markedSongs.size,
+                            onPlayMarked = {
+                                playerViewModel.playSongs(markedSongs, 0)
+                                libraryViewModel.clearMarks()
+                            },
+                            onClearMarks = libraryViewModel::clearMarks
+                        )
+                    }
+
                     if (playerState.playback.currentSong != null) {
                         MiniPlayer(
                             playbackState = playerState.playback,
@@ -122,13 +199,18 @@ fun MplayAppScaffold(
                     ) {
                         bottomTabs.forEach { tab ->
                             val selected = when (tab.route) {
-                                RouteHome -> destination?.hasRoute<RouteHome>() == true
+                                RouteHome -> destination?.hasRoute<RouteHome>() == true ||
+                                    destination?.hasRoute<RouteFolders>() == true ||
+                                    destination?.hasRoute<RouteFolderDetail>() == true ||
+                                    destination?.hasRoute<RouteArtists>() == true ||
+                                    destination?.hasRoute<RouteArtistDetail>() == true ||
+                                    destination?.hasRoute<RouteFavorites>() == true
                                 RouteSongs -> destination?.hasRoute<RouteSongs>() == true
                                 RouteAlbums -> destination?.hasRoute<RouteAlbums>() == true ||
                                     destination?.hasRoute<RouteAlbumDetail>() == true
                                 RoutePlaylists -> destination?.hasRoute<RoutePlaylists>() == true ||
                                     destination?.hasRoute<RoutePlaylistDetail>() == true
-                                RouteFavorites -> destination?.hasRoute<RouteFavorites>() == true
+                                RouteEqualiser -> destination?.hasRoute<RouteEqualiser>() == true
                                 else -> false
                             }
                             NavigationBarItem(
@@ -187,7 +269,7 @@ fun MplayAppScaffold(
                         }
                     },
                     onRefreshLibrary = libraryViewModel::rescanLibrary,
-                    onNavigateAlbums = { navController.navigate(RouteAlbums) { launchSingleTop = true } },
+                    onNavigateFolders = { navController.navigate(RouteFolders) { launchSingleTop = true } },
                     onNavigateArtists = { navController.navigate(RouteArtists) { launchSingleTop = true } },
                     onNavigateFavorites = { navController.navigate(RouteFavorites) { launchSingleTop = true } },
                     onNavigatePlaylists = { navController.navigate(RoutePlaylists) { launchSingleTop = true } },
@@ -203,6 +285,8 @@ fun MplayAppScaffold(
                     onSearchChange = libraryViewModel::onSearchQueryChange,
                     onSortChange = libraryViewModel::onSortOptionChange,
                     onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onToggleMarkMode = { libraryViewModel.toggleMarkMode(MarkScope.SONGS) },
+                    onToggleSongMark = libraryViewModel::toggleSongMark,
                     onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
                     onToggleFavorite = libraryViewModel::toggleFavorite,
                     onSongMoreClick = { song -> songOptionsTarget = song to null }
@@ -214,6 +298,8 @@ fun MplayAppScaffold(
                     libraryState = libraryState,
                     onSearchChange = libraryViewModel::onSearchQueryChange,
                     onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onToggleMarkMode = { libraryViewModel.toggleMarkMode(MarkScope.ALBUMS) },
+                    onToggleAlbumMark = libraryViewModel::toggleAlbumMark,
                     onAlbumClick = { album -> navController.navigate(RouteAlbumDetail(album.id)) }
                 )
             }
@@ -232,6 +318,46 @@ fun MplayAppScaffold(
                     currentSongId = playerState.playback.currentSong?.id,
                     favoriteIds = libraryState.favoriteIds,
                     onBack = { navController.popBackStack() },
+                    onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
+                    onShuffleAll = { songs -> playerViewModel.playSongs(songs.shuffled(), 0) },
+                    onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onSongMoreClick = { song -> songOptionsTarget = song to null }
+                )
+            }
+
+            composable<RouteFolders> {
+                FoldersScreen(
+                    libraryState = libraryState,
+                    onSearchChange = libraryViewModel::onSearchQueryChange,
+                    onRefreshLibrary = libraryViewModel::rescanLibrary,
+                    onBack = { navController.popBackStack() },
+                    onToggleMarkMode = { libraryViewModel.toggleMarkMode(MarkScope.FOLDERS) },
+                    onToggleFolderMark = libraryViewModel::toggleFolderMark,
+                    onFolderClick = { folder -> navController.navigate(RouteFolderDetail(folder.path)) }
+                )
+            }
+
+            composable<RouteFolderDetail> { entry ->
+                val route = entry.toRoute<RouteFolderDetail>()
+                val folder by remember(route.folderPath) {
+                    libraryViewModel.observeFolder(route.folderPath)
+                }.collectAsStateWithLifecycle(initialValue = null)
+                val isMarkActive = libraryState.markState.isMarkMode &&
+                    libraryState.markState.scope == MarkScope.FOLDER_SONGS
+
+                FolderDetailScreen(
+                    folder = folder,
+                    folderPathFallback = route.folderPath,
+                    searchQuery = libraryState.searchQuery,
+                    onSearchChange = libraryViewModel::onSearchQueryChange,
+                    currentSongId = playerState.playback.currentSong?.id,
+                    favoriteIds = libraryState.favoriteIds,
+                    isMarkMode = isMarkActive,
+                    markedSongIds = libraryState.markState.markedSongIds,
+                    onBack = { navController.popBackStack() },
+                    onToggleMarkMode = { libraryViewModel.toggleMarkMode(MarkScope.FOLDER_SONGS) },
+                    onToggleSongMark = libraryViewModel::toggleSongMark,
                     onPlayAll = { songs -> playerViewModel.playSongs(songs, 0) },
                     onShuffleAll = { songs -> playerViewModel.playSongs(songs.shuffled(), 0) },
                     onSongClick = { song, list -> playerViewModel.playSingleSong(song, list) },
@@ -319,6 +445,16 @@ fun MplayAppScaffold(
                 )
             }
 
+            composable<RouteEqualiser> {
+                EqualiserScreen(
+                    equalizer = settingsState.equalizer,
+                    onSetEnabled = settingsViewModel::setEqualizerEnabled,
+                    onSelectMode = settingsViewModel::setEqualizerMode,
+                    onBandGainChange = settingsViewModel::setEqualizerBandGain,
+                    onResetMode = settingsViewModel::resetEqualizerMode
+                )
+            }
+
             composable<RouteSettings> {
                 SettingsScreen(
                     uiState = settingsState,
@@ -360,6 +496,8 @@ fun MplayAppScaffold(
             composable<RouteFullscreenLyrics> {
                 val successMsg = stringResource(R.string.lyrics_loaded_toast)
                 val failMsg = stringResource(R.string.lyrics_load_failed_toast)
+                val lyricsSavedMsg = stringResource(R.string.lyrics_saved_toast)
+                val tagWriteFailedMsg = stringResource(R.string.tag_write_failed_toast)
                 FullscreenLyricsScreen(
                     uiState = playerState,
                     onClose = { navController.popBackStack() },
@@ -373,6 +511,17 @@ fun MplayAppScaffold(
                     onToggleSecondaryLine = playerViewModel::toggleSecondaryLine,
                     onPickLrcFile = { uri ->
                         playerViewModel.linkManualLrc(uri, successMsg, failMsg)
+                    },
+                    onLoadEditableLyrics = { targetSong ->
+                        playerViewModel.loadEditableTags(targetSong).lyrics
+                    },
+                    onSaveEditedLyrics = { targetSong, updatedLyrics ->
+                        playerViewModel.saveSongLyrics(
+                            song = targetSong,
+                            lyricsText = updatedLyrics,
+                            successMsg = lyricsSavedMsg,
+                            failMsg = tagWriteFailedMsg
+                        )
                     },
                     onUnlinkManualLrc = playerViewModel::unlinkManualLrc,
                     onSetFontSize = playerViewModel::setLyricsFontSize,
@@ -400,6 +549,12 @@ fun MplayAppScaffold(
                 playerViewModel.addToQueue(song)
                 Toast.makeText(context, context.getString(R.string.added_to_queue), Toast.LENGTH_SHORT).show()
             },
+            onEditMetadata = {
+                scope.launch {
+                    val tags = playerViewModel.loadEditableTags(song)
+                    editMetadataTarget = song to tags
+                }
+            },
             onAddToPlaylist = { targetPlaylistId ->
                 libraryViewModel.addSongToPlaylist(targetPlaylistId, song.id)
             },
@@ -416,6 +571,24 @@ fun MplayAppScaffold(
         )
     }
 
+    editMetadataTarget?.let { (song, initialTags) ->
+        val metaSavedMsg = stringResource(R.string.metadata_saved_toast)
+        val metaFailMsg = stringResource(R.string.tag_write_failed_toast)
+        EditMetadataDialog(
+            song = song,
+            initialTags = initialTags,
+            onDismiss = { editMetadataTarget = null },
+            onSave = { edit ->
+                playerViewModel.saveSongMetadata(
+                    song = song,
+                    edit = edit,
+                    successMsg = metaSavedMsg,
+                    failMsg = metaFailMsg
+                )
+            }
+        )
+    }
+
     if (showQueueSheet) {
         QueueBottomSheet(
             playbackState = playerState.playback,
@@ -424,5 +597,71 @@ fun MplayAppScaffold(
             onRemoveItem = playerViewModel::removeFromQueue,
             onDismiss = { showQueueSheet = false }
         )
+    }
+}
+
+@Composable
+private fun MarkedPlayNotificationBar(
+    markedCount: Int,
+    onPlayMarked: () -> Unit,
+    onClearMarks: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MplayGold.copy(alpha = 0.6f)),
+        tonalElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag("marked_play_notification")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.marked_songs_count, markedCount),
+                style = MaterialTheme.typography.titleSmall,
+                color = MplayGold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onPlayMarked,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MplayGold,
+                    contentColor = Color(0xFF141106)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("play_marked_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.action_play_marked),
+                    maxLines = 1
+                )
+            }
+            IconButton(
+                onClick = onClearMarks,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.action_cancel_mark),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

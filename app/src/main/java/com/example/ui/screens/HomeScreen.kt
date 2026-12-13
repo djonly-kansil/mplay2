@@ -18,8 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,7 +61,7 @@ fun HomeScreen(
     onSongMoreClick: (Song) -> Unit,
     onShuffleAll: () -> Unit,
     onRefreshLibrary: () -> Unit,
-    onNavigateAlbums: () -> Unit,
+    onNavigateFolders: () -> Unit,
     onNavigateArtists: () -> Unit,
     onNavigateFavorites: () -> Unit,
     onNavigatePlaylists: () -> Unit,
@@ -193,11 +193,13 @@ fun HomeScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickNavCard(
-                        icon = Icons.Rounded.Album,
-                        title = stringResource(R.string.nav_albums),
-                        subtitle = stringResource(R.string.albums_count_format, libraryState.albums.size),
-                        onClick = onNavigateAlbums,
-                        modifier = Modifier.weight(1f)
+                        icon = Icons.Rounded.Folder,
+                        title = stringResource(R.string.nav_folders),
+                        subtitle = stringResource(R.string.folders_count_format, libraryState.folders.size),
+                        onClick = onNavigateFolders,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_folders_card")
                     )
                     QuickNavCard(
                         icon = Icons.Rounded.Person,

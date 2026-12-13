@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.library.MusicLibraryRepository
 import com.example.data.model.DarkThemeStyle
+import com.example.data.model.EqBandMode
+import com.example.data.model.EqualizerSettings
 import com.example.data.model.LyricsMode
 import com.example.data.model.SortOption
 import com.example.data.prefs.AppSettings
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
+    val equalizer: EqualizerSettings = EqualizerSettings(),
     val isRefreshing: Boolean = false,
     val totalSongs: Int = 0,
     val appVersion: String = BuildConfig.VERSION_NAME
@@ -30,11 +33,13 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settingsFlow,
+        settingsRepository.equalizerFlow,
         libraryRepository.isScanning,
         libraryRepository.songs
-    ) { settings, scanning, songs ->
+    ) { settings, equalizer, scanning, songs ->
         SettingsUiState(
             settings = settings,
+            equalizer = equalizer,
             isRefreshing = scanning,
             totalSongs = songs.size,
             appVersion = BuildConfig.VERSION_NAME
@@ -71,6 +76,22 @@ class SettingsViewModel(
 
     fun setDefaultSortOption(sortOption: SortOption) {
         viewModelScope.launch { settingsRepository.setDefaultSortOption(sortOption) }
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setEqualizerEnabled(enabled) }
+    }
+
+    fun setEqualizerMode(mode: EqBandMode) {
+        viewModelScope.launch { settingsRepository.setEqualizerMode(mode) }
+    }
+
+    fun setEqualizerBandGain(mode: EqBandMode, bandIndex: Int, gainDb: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerBandGain(mode, bandIndex, gainDb) }
+    }
+
+    fun resetEqualizerMode(mode: EqBandMode) {
+        viewModelScope.launch { settingsRepository.resetEqualizerMode(mode) }
     }
 
     fun refreshLibrary() {

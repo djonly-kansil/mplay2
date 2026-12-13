@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,25 +11,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,12 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.db.PlaylistSummary
+import com.example.data.library.EditableSongTags
+import com.example.data.model.AudioMetadataEdit
 import com.example.data.model.Song
 import com.example.player.PlaybackState
 import com.example.ui.theme.MplayGold
@@ -93,6 +106,213 @@ fun PlaylistNameDialog(
     )
 }
 
+@Composable
+fun EditMetadataDialog(
+    song: Song,
+    initialTags: EditableSongTags?,
+    onDismiss: () -> Unit,
+    onSave: (AudioMetadataEdit) -> Unit
+) {
+    var title by remember(song.id, initialTags) { mutableStateOf(initialTags?.title ?: song.title) }
+    var artist by remember(song.id, initialTags) { mutableStateOf(initialTags?.artist ?: song.artist) }
+    var album by remember(song.id, initialTags) { mutableStateOf(initialTags?.album ?: song.album) }
+    var track by remember(song.id, initialTags) {
+        mutableStateOf(initialTags?.trackNumber ?: song.trackNumber.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var year by remember(song.id, initialTags) {
+        mutableStateOf(initialTags?.year ?: song.year.takeIf { it > 0 }?.toString().orEmpty())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.metadata_edit_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.metadata_field_title)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_meta_title")
+                )
+                OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.metadata_field_artist)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_meta_artist")
+                )
+                OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.metadata_field_album)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_meta_album")
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = track,
+                        onValueChange = { input ->
+                            track = input.filter { it.isDigit() || it == '/' }.take(6)
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text(stringResource(R.string.metadata_field_track)) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("edit_meta_track")
+                    )
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { input ->
+                            year = input.filter { it.isDigit() }.take(4)
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text(stringResource(R.string.metadata_field_year)) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("edit_meta_year")
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.isNotBlank()) {
+                        onSave(
+                            AudioMetadataEdit(
+                                title = title.trim(),
+                                artist = artist.trim(),
+                                album = album.trim(),
+                                trackNumber = track.trim(),
+                                year = year.trim()
+                            )
+                        )
+                        onDismiss()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MplayGold,
+                    contentColor = Color(0xFF141106)
+                ),
+                modifier = Modifier.testTag("edit_meta_save")
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun EditLyricsDialog(
+    initialLyrics: String,
+    currentPositionMs: Long,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var lyricsText by remember(initialLyrics) { mutableStateOf(initialLyrics) }
+    val currentTag = remember(currentPositionMs) {
+        val mins = currentPositionMs / 60_000L
+        val secs = (currentPositionMs % 60_000L) / 1000L
+        val cs = (currentPositionMs % 1000L) / 10L
+        String.format(java.util.Locale.US, "[%02d:%02d.%02d]", mins, secs, cs)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.lyrics_edit_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val prefix = if (lyricsText.isEmpty() || lyricsText.endsWith("\n")) "" else "\n"
+                        lyricsText = "$lyricsText$prefix$currentTag"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = MplayGold)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.lyrics_insert_timestamp, currentTag),
+                        color = MplayGold
+                    )
+                }
+
+                OutlinedTextField(
+                    value = lyricsText,
+                    onValueChange = { lyricsText = it },
+                    placeholder = { Text(stringResource(R.string.lyrics_edit_hint)) },
+                    minLines = 8,
+                    maxLines = 14,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MplayGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .testTag("edit_lyrics_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(lyricsText)
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MplayGold,
+                    contentColor = Color(0xFF141106)
+                ),
+                modifier = Modifier.testTag("edit_lyrics_save")
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongOptionsSheet(
@@ -103,6 +323,7 @@ fun SongOptionsSheet(
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit,
     onAddToQueue: () -> Unit,
+    onEditMetadata: () -> Unit,
     onAddToPlaylist: (Long) -> Unit,
     onCreatePlaylistAndAdd: (String) -> Unit,
     onDismiss: () -> Unit
@@ -179,6 +400,22 @@ fun SongOptionsSheet(
                 }
             )
 
+            SheetActionRow(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        tint = MplayGold
+                    )
+                },
+                label = stringResource(R.string.action_edit_metadata),
+                onClick = {
+                    onDismiss()
+                    onEditMetadata()
+                },
+                modifier = Modifier.testTag("song_option_edit_metadata")
+            )
+
             if (extraRemovePlaylistLabel != null && onRemoveFromPlaylist != null) {
                 SheetActionRow(
                     icon = {
@@ -252,10 +489,11 @@ fun SongOptionsSheet(
 private fun SheetActionRow(
     icon: @Composable () -> Unit,
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),

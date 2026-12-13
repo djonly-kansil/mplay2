@@ -21,6 +21,12 @@ object RouteArtists
 data class RouteArtistDetail(val artistName: String)
 
 @Serializable
+object RouteFolders
+
+@Serializable
+data class RouteFolderDetail(val folderPath: String)
+
+@Serializable
 object RoutePlaylists
 
 @Serializable
@@ -28,6 +34,9 @@ data class RoutePlaylistDetail(val playlistId: Long)
 
 @Serializable
 object RouteFavorites
+
+@Serializable
+object RouteEqualiser
 
 @Serializable
 object RouteSettings

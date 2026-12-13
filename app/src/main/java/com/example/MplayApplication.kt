@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import com.example.data.db.MplayDatabase
+import com.example.data.library.AudioTagEditor
 import com.example.data.library.MediaStoreScanner
 import com.example.data.library.MusicLibraryRepository
 import com.example.data.prefs.SettingsRepository
@@ -23,6 +24,9 @@ class MplayApplication : Application() {
     lateinit var lyricsRepository: LyricsRepository
         private set
 
+    lateinit var audioTagEditor: AudioTagEditor
+        private set
+
     lateinit var playbackController: PlaybackController
         private set
 
@@ -34,10 +38,15 @@ class MplayApplication : Application() {
             scanner = MediaStoreScanner(this),
             playlistDao = database.playlistDao()
         )
+        val embeddedReader = EmbeddedLyricsReader(this)
         lyricsRepository = LyricsRepository(
             context = this,
             playlistDao = database.playlistDao(),
-            embeddedLyricsReader = EmbeddedLyricsReader(this)
+            embeddedLyricsReader = embeddedReader
+        )
+        audioTagEditor = AudioTagEditor(
+            context = this,
+            embeddedLyricsReader = embeddedReader
         )
         playbackController = PlaybackController(
             context = this,

@@ -4,6 +4,7 @@ import com.example.data.db.PlaylistDao
 import com.example.data.db.PlaylistSummary
 import com.example.data.model.Album
 import com.example.data.model.Artist
+import com.example.data.model.MusicFolder
 import com.example.data.model.Song
 import com.example.data.model.SortOption
 import kotlinx.coroutines.flow.Flow
@@ -93,6 +94,21 @@ class MusicLibraryRepository(
                     name = artistName,
                     songs = artistSongs.sortedBy { it.title.lowercase() },
                     albumCount = artistSongs.map { it.albumId }.distinct().size
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    fun groupFolders(list: List<Song>): List<MusicFolder> {
+        return list.groupBy { it.relativePath.trimEnd('/') }
+            .map { (cleanPath, folderSongs) ->
+                val name = cleanPath.substringAfterLast('/').ifBlank { "Internal Storage" }
+                MusicFolder(
+                    path = cleanPath,
+                    name = name,
+                    songs = folderSongs.sortedWith(
+                        compareBy<Song> { it.trackNumber }.thenBy { it.title.lowercase() }
+                    )
                 )
             }
             .sortedBy { it.name.lowercase() }

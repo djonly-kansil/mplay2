@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
                     playbackController = app.playbackController,
                     libraryRepository = app.musicLibraryRepository,
                     lyricsRepository = app.lyricsRepository,
-                    settingsRepository = app.settingsRepository
+                    settingsRepository = app.settingsRepository,
+                    audioTagEditor = app.audioTagEditor
                 )
             )
             val settingsViewModel: SettingsViewModel = viewModel(

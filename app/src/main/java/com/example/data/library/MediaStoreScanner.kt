@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 
 class MediaStoreScanner(private val context: Context) {
 
+    @Suppress("DEPRECATION")
     suspend fun scanLocalAudio(): List<Song> = withContext(Dispatchers.IO) {
         val resolver: ContentResolver = context.contentResolver
         val songs = mutableListOf<Song>()
@@ -31,6 +32,8 @@ class MediaStoreScanner(private val context: Context) {
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.YEAR,
+            MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.IS_MUSIC
         )
 
@@ -55,6 +58,8 @@ class MediaStoreScanner(private val context: Context) {
                 val relPathCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
                 val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
+                val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
@@ -72,6 +77,8 @@ class MediaStoreScanner(private val context: Context) {
                     val relativePath = cursor.getString(relPathCol).orEmpty()
                     val dateAdded = cursor.getLong(dateAddedCol)
                     val trackNumber = cursor.getInt(trackCol)
+                    val year = if (yearCol >= 0) cursor.getInt(yearCol) else 0
+                    val filePath = if (dataCol >= 0) cursor.getString(dataCol).orEmpty() else ""
 
                     val contentUri = ContentUris.withAppendedId(collection, id)
                     val albumArtUri = if (albumId > 0L) {
@@ -94,7 +101,9 @@ class MediaStoreScanner(private val context: Context) {
                             displayName = displayName,
                             relativePath = relativePath,
                             dateAddedSec = dateAdded,
-                            trackNumber = trackNumber
+                            trackNumber = trackNumber,
+                            year = year,
+                            filePath = filePath
                         )
                     )
                 }

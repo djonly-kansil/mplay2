@@ -10,16 +10,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,6 +49,7 @@ import com.example.data.model.SortOption
 import com.example.ui.components.SongRow
 import com.example.ui.theme.MplayGold
 import com.example.ui.viewmodel.LibraryUiState
+import com.example.ui.viewmodel.MarkScope
 
 @Composable
 fun SongsScreen(
@@ -51,11 +58,15 @@ fun SongsScreen(
     onSearchChange: (String) -> Unit,
     onSortChange: (SortOption) -> Unit,
     onRefreshLibrary: () -> Unit,
+    onToggleMarkMode: () -> Unit,
+    onToggleSongMark: (Long) -> Unit,
     onSongClick: (Song, List<Song>) -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onSongMoreClick: (Song) -> Unit
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
+    val isMarkActive = libraryState.markState.isMarkMode &&
+        libraryState.markState.scope == MarkScope.SONGS
 
     Column(
         modifier = Modifier
@@ -130,9 +141,11 @@ fun SongsScreen(
             }
         }
 
-        LibrarySearchBar(
+        SearchWithMarkBar(
             query = libraryState.searchQuery,
             onQueryChange = onSearchChange,
+            isMarkMode = isMarkActive,
+            onToggleMarkMode = onToggleMarkMode,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -159,13 +172,67 @@ fun SongsScreen(
                         song = song,
                         isPlaying = song.id == currentSongId,
                         isFavorite = song.id in libraryState.favoriteIds,
-                        onClick = { onSongClick(song, libraryState.songs) },
+                        isMarkMode = isMarkActive,
+                        isMarked = song.id in libraryState.markState.markedSongIds,
+                        onClick = {
+                            if (isMarkActive) {
+                                onToggleSongMark(song.id)
+                            } else {
+                                onSongClick(song, libraryState.songs)
+                            }
+                        },
                         onToggleFavorite = { onToggleFavorite(song.id) },
                         onMoreClick = { onSongMoreClick(song) }
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SearchWithMarkBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    isMarkMode: Boolean,
+    onToggleMarkMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LibrarySearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            modifier = Modifier.weight(1f)
+        )
+        FilterChip(
+            selected = isMarkMode,
+            onClick = onToggleMarkMode,
+            leadingIcon = {
+                Icon(
+                    imageVector = if (isMarkMode) Icons.Rounded.CheckCircle else Icons.Rounded.Checklist,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            label = {
+                Text(
+                    text = stringResource(if (isMarkMode) R.string.action_cancel_mark else R.string.action_mark),
+                    maxLines = 1
+                )
+            },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MplayGold.copy(alpha = 0.22f),
+                selectedLabelColor = MplayGold,
+                selectedLeadingIconColor = MplayGold
+            ),
+            modifier = Modifier
+                .height(52.dp)
+                .testTag("tandai_button")
+        )
     }
 }
 

@@ -8,11 +8,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +32,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -86,6 +83,8 @@ import com.example.R
 import com.example.data.model.LyricLine
 import com.example.data.model.LyricsMode
 import com.example.data.model.LyricsSource
+import com.example.data.model.Song
+import com.example.ui.components.EditLyricsDialog
 import com.example.ui.components.WaveformScrubber
 import com.example.ui.theme.LyricInactive
 import com.example.ui.theme.LyricTranslationInactive
@@ -107,6 +106,8 @@ fun FullscreenLyricsScreen(
     onToggleLyricsMode: () -> Unit,
     onToggleSecondaryLine: () -> Unit,
     onPickLrcFile: (Uri) -> Unit,
+    onLoadEditableLyrics: suspend (Song) -> String,
+    onSaveEditedLyrics: (Song, String) -> Unit,
     onUnlinkManualLrc: () -> Unit,
     onSetFontSize: (Float) -> Unit,
     onSetLineSpacing: (Float) -> Unit,
@@ -157,23 +158,18 @@ fun FullscreenLyricsScreen(
     }
 
     var showOptionsSheet by remember { mutableStateOf(false) }
-    var isManualScrollPaused by remember { mutableStateOf(false) }
+    var editingLyricsInitial by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
     val song = uiState.playback.currentSong
     val doc = uiState.lyrics
     val activeIndex = uiState.activeLyricIndex
 
-    // Detect manual scrolling by user to temporarily pause auto-scroll
-    LaunchedEffect(listState.isScrollInProgress, uiState.lyricsMode) {
-        if (listState.isScrollInProgress && uiState.lyricsMode == LyricsMode.SYNCHRONIZED) {
-            isManualScrollPaused = true
+    fun openLyricsEditor() {
+        val currentSong = song ?: return
+        scope.launch {
+            editingLyricsInitial = onLoadEditableLyrics(currentSong)
         }
-    }
-
-    // Reset pause when switching tracks
-    LaunchedEffect(song?.id) {
-        isManualScrollPaused = false
     }
 
     BoxWithConstraints(
@@ -182,28 +178,6 @@ fun FullscreenLyricsScreen(
             .background(MaterialTheme.colorScheme.background)
             .testTag("fullscreen_lyrics_root")
     ) {
-        val viewportHeightPx = with(LocalDensity.current) { (maxHeight * 0.52f).roundToPx() }
-
-        // Auto-scroll smoothly to keep active lyric centered
-        LaunchedEffect(
-            activeIndex,
-            uiState.lyricsMode,
-            uiState.settings.autoScrollLyrics,
-            isManualScrollPaused
-        ) {
-            if (uiState.lyricsMode == LyricsMode.SYNCHRONIZED &&
-                uiState.settings.autoScrollLyrics &&
-                !isManualScrollPaused &&
-                activeIndex >= 0 &&
-                activeIndex < doc.lines.size
-            ) {
-                listState.animateScrollToItem(
-                    index = activeIndex,
-                    scrollOffset = -(viewportHeightPx / 3)
-                )
-            }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -251,11 +225,40 @@ fun FullscreenLyricsScreen(
             }
 
             // Maximized Lyrics Area
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                val lyricsAreaHeight = maxHeight
+                val centerPaddingDp = (lyricsAreaHeight * 0.42f).coerceAtLeast(88.dp)
+                val defaultItemHeightPx = with(LocalDensity.current) { 64.dp.roundToPx() }
+
+                // Smoothly auto-scroll so the active highlighted lyric stays vertically centered
+                LaunchedEffect(
+                    activeIndex,
+                    doc.lines.size,
+                    uiState.lyricsMode,
+                    uiState.settings.autoScrollLyrics
+                ) {
+                    if (uiState.lyricsMode == LyricsMode.SYNCHRONIZED &&
+                        uiState.settings.autoScrollLyrics &&
+                        activeIndex in doc.lines.indices
+                    ) {
+                        val layoutInfo = listState.layoutInfo
+                        val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                        val itemHeight = layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.index == activeIndex }
+                            ?.size
+                            ?: defaultItemHeightPx
+                        val desiredItemOffset = viewportCenter - (itemHeight / 2)
+                        listState.animateScrollToItem(
+                            index = activeIndex,
+                            scrollOffset = -desiredItemOffset
+                        )
+                    }
+                }
+
                 when {
                     uiState.isLoadingLyrics -> {
                         CircularProgressIndicator(
@@ -266,9 +269,9 @@ fun FullscreenLyricsScreen(
 
                     doc.isEmpty -> {
                         LyricsEmptyState(
-                            onPickLrcClick = {
-                                lrcPickerLauncher.launch(arrayOf("*/*"))
-                            },
+                            onPickLrcClick = { lrcPickerLauncher.launch(arrayOf("*/*")) },
+                            onEditLyricsClick = ::openLyricsEditor,
+                            canEdit = song != null,
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
@@ -279,8 +282,8 @@ fun FullscreenLyricsScreen(
                             contentPadding = PaddingValues(
                                 start = 24.dp,
                                 end = 24.dp,
-                                top = 56.dp,
-                                bottom = 96.dp
+                                top = centerPaddingDp,
+                                bottom = centerPaddingDp
                             ),
                             verticalArrangement = Arrangement.spacedBy(
                                 (16f * uiState.settings.lyricsLineSpacingMultiplier).dp
@@ -304,7 +307,6 @@ fun FullscreenLyricsScreen(
                                         if (uiState.lyricsMode == LyricsMode.SYNCHRONIZED) {
                                             val targetMs = doc.effectiveTimestampMs(index)
                                             if (targetMs != null) {
-                                                isManualScrollPaused = false
                                                 onSeek(targetMs)
                                             }
                                         }
@@ -313,7 +315,7 @@ fun FullscreenLyricsScreen(
                             }
                         }
 
-                        // Subtle top & bottom fade masks matching screenshot
+                        // Subtle top & bottom fade masks
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -342,49 +344,6 @@ fun FullscreenLyricsScreen(
                                     )
                                 )
                         )
-
-                        // Follow Active Lyric pill when manual scroll paused auto-scroll
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = isManualScrollPaused &&
-                                uiState.lyricsMode == LyricsMode.SYNCHRONIZED &&
-                                activeIndex >= 0,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 12.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    isManualScrollPaused = false
-                                    scope.launch {
-                                        if (activeIndex in doc.lines.indices) {
-                                            listState.animateScrollToItem(
-                                                index = activeIndex,
-                                                scrollOffset = -(viewportHeightPx / 3)
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MplayGold
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier.testTag("follow_active_lyric_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MyLocation,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.lyrics_follow_active),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -420,8 +379,7 @@ fun FullscreenLyricsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Bottom utility bar matching screenshot:
-                // Left: Sync/Static or Bilingual toggle circle | Center: Mode & Language/Source badge | Right: Options circle
+                // Bottom utility bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -460,7 +418,6 @@ fun FullscreenLyricsScreen(
                         }
                     }
 
-                    // Center clickable mode pill (SYNC / STATIC + LRC/EMBEDDED)
                     val modeLabel = if (uiState.lyricsMode == LyricsMode.SYNCHRONIZED) {
                         stringResource(R.string.lyrics_mode_sync)
                     } else {
@@ -521,12 +478,30 @@ fun FullscreenLyricsScreen(
                 showOptionsSheet = false
                 lrcPickerLauncher.launch(arrayOf("*/*"))
             },
+            onEditLyrics = {
+                showOptionsSheet = false
+                openLyricsEditor()
+            },
             onUnlinkManualLrc = {
                 onUnlinkManualLrc()
                 showOptionsSheet = false
             },
             onDismiss = { showOptionsSheet = false }
         )
+    }
+
+    editingLyricsInitial?.let { initialText ->
+        val activeSong = song
+        if (activeSong != null) {
+            EditLyricsDialog(
+                initialLyrics = initialText,
+                currentPositionMs = uiState.playback.positionMs,
+                onDismiss = { editingLyricsInitial = null },
+                onSave = { updatedLyrics ->
+                    onSaveEditedLyrics(activeSong, updatedLyrics)
+                }
+            )
+        }
     }
 }
 
@@ -606,12 +581,14 @@ private fun LyricLineItem(
 @Composable
 private fun LyricsEmptyState(
     onPickLrcClick: () -> Unit,
+    onEditLyricsClick: () -> Unit,
+    canEdit: Boolean,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
@@ -635,18 +612,45 @@ private fun LyricsEmptyState(
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(20.dp))
-        OutlinedButton(
-            onClick = onPickLrcClick,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MplayGold),
-            modifier = Modifier.testTag("pick_lrc_empty_button")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.FolderOpen,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = stringResource(R.string.lyrics_pick_lrc))
+            OutlinedButton(
+                onClick = onPickLrcClick,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MplayGold),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("pick_lrc_empty_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.lyrics_pick_lrc))
+            }
+            if (canEdit) {
+                Button(
+                    onClick = onEditLyricsClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MplayGold,
+                        contentColor = Color(0xFF141106)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("edit_lyrics_empty_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.lyrics_edit))
+                }
+            }
         }
     }
 }
@@ -661,6 +665,7 @@ private fun LyricsOptionsBottomSheet(
     onSetLineSpacing: (Float) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onPickLrcFile: () -> Unit,
+    onEditLyrics: () -> Unit,
     onUnlinkManualLrc: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -769,23 +774,37 @@ private fun LyricsOptionsBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                OutlinedButton(
                     onClick = onPickLrcFile,
-                    colors = ButtonDefaults.buttonColors(containerColor = MplayGold, contentColor = Color(0xFF141106)),
-                    modifier = Modifier.weight(1f)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MplayGold),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("lyrics_sheet_pick_button")
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.lyrics_pick_lrc))
                 }
 
-                if (uiState.lyrics.manualLrcUri != null) {
-                    OutlinedButton(
-                        onClick = onUnlinkManualLrc,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(R.string.lyrics_remove_lrc))
-                    }
+                Button(
+                    onClick = onEditLyrics,
+                    colors = ButtonDefaults.buttonColors(containerColor = MplayGold, contentColor = Color(0xFF141106)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("lyrics_sheet_edit_button")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.lyrics_edit))
+                }
+            }
+
+            if (uiState.lyrics.manualLrcUri != null) {
+                OutlinedButton(
+                    onClick = onUnlinkManualLrc,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.lyrics_remove_lrc))
                 }
             }
         }

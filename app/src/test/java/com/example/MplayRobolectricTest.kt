@@ -122,4 +122,34 @@ class MplayRobolectricTest {
         assertTrue(state.isPlaying)
         assertEquals(RepeatModeOption.ALL, state.repeatMode)
     }
+
+    @Test
+    fun `groupFolders groups songs by relativePath cleanly`() {
+        val s1 = Song(
+            id = 1L,
+            contentUri = Uri.parse("content://media/external/audio/media/1"),
+            title = "A",
+            artist = "X",
+            album = "Al",
+            albumId = 1L,
+            albumArtUri = null,
+            durationMs = 120_000L,
+            displayName = "a.mp3",
+            relativePath = "Music/Indo/",
+            dateAddedSec = 100L
+        )
+        val s2 = s1.copy(id = 2L, title = "B", relativePath = "Music/Indo/")
+        val s3 = s1.copy(id = 3L, title = "C", relativePath = "Download/")
+
+        val repo = com.example.data.library.MusicLibraryRepository(
+            scanner = com.example.data.library.MediaStoreScanner(ApplicationProvider.getApplicationContext()),
+            playlistDao = db.playlistDao()
+        )
+        val folders = repo.groupFolders(listOf(s1, s2, s3))
+        assertEquals(2, folders.size)
+        assertEquals("Download", folders[0].name)
+        assertEquals(1, folders[0].songCount)
+        assertEquals("Indo", folders[1].name)
+        assertEquals(2, folders[1].songCount)
+    }
 }

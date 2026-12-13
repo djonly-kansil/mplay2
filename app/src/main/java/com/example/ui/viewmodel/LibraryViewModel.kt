@@ -7,6 +7,7 @@ import com.example.data.db.PlaylistSummary
 import com.example.data.library.MusicLibraryRepository
 import com.example.data.model.Album
 import com.example.data.model.Artist
+import com.example.data.model.MusicFolder
 import com.example.data.model.Song
 import com.example.data.model.SortOption
 import com.example.data.prefs.SettingsRepository
@@ -18,21 +19,68 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class MarkScope {
+    NONE,
+    SONGS,
+    ALBUMS,
+    FOLDERS,
+    FOLDER_SONGS
+}
+
+data class MarkSelectionState(
+    val isMarkMode: Boolean = false,
+    val scope: MarkScope = MarkScope.NONE,
+    val markedSongIds: Set<Long> = emptySet(),
+    val markedAlbumKeys: Set<String> = emptySet(),
+    val markedFolderPaths: Set<String> = emptySet()
+)
+
 data class LibraryUiState(
+    val allSongs: List<Song> = emptyList(),
     val songs: List<Song> = emptyList(),
     val recentSongs: List<Song> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val folders: List<MusicFolder> = emptyList(),
     val playlists: List<PlaylistSummary> = emptyList(),
     val favoriteSongs: List<Song> = emptyList(),
     val favoriteIds: Set<Long> = emptySet(),
     val searchQuery: String = "",
     val sortOption: SortOption = SortOption.TITLE,
     val isScanning: Boolean = false,
-    val hasScannedOnce: Boolean = false
-)
+    val hasScannedOnce: Boolean = false,
+    val markState: MarkSelectionState = MarkSelectionState()
+) {
+    val markedSongsToPlay: List<Song>
+        get() = when {
+            markState.markedSongIds.isNotEmpty() -> {
+                val byId = allSongs.associateBy { it.id }
+                markState.markedSongIds.mapNotNull { byId[it] }
+            }
+            markState.markedAlbumKeys.isNotEmpty() -> {
+                albums.filter { albumKey(it) in markState.markedAlbumKeys }.flatMap { it.songs }
+            }
+            markState.markedFolderPaths.isNotEmpty() -> {
+                folders.filter { it.path in markState.markedFolderPaths }.flatMap { it.songs }
+            }
+            else -> emptyList()
+        }
+
+    val markedItemsCount: Int
+        get() = when {
+            markState.markedSongIds.isNotEmpty() -> markState.markedSongIds.size
+            markState.markedAlbumKeys.isNotEmpty() -> markState.markedAlbumKeys.size
+            markState.markedFolderPaths.isNotEmpty() -> markState.markedFolderPaths.size
+            else -> 0
+        }
+
+    companion object {
+        fun albumKey(album: Album): String = "${album.id}::${album.title}"
+    }
+}
 
 class LibraryViewModel(
     private val libraryRepository: MusicLibraryRepository,
@@ -41,6 +89,7 @@ class LibraryViewModel(
 
     private val _searchQuery = MutableStateFlow("")
     private val _sortOption = MutableStateFlow(SortOption.TITLE)
+    private val _markState = MutableStateFlow(MarkSelectionState())
 
     init {
         viewModelScope.launch {
@@ -56,7 +105,8 @@ class LibraryViewModel(
         _searchQuery,
         _sortOption,
         libraryRepository.isScanning,
-        libraryRepository.hasScannedOnce
+        libraryRepository.hasScannedOnce,
+        _markState
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val allSongs = values[0] as List<Song>
@@ -70,6 +120,7 @@ class LibraryViewModel(
         val sort = values[5] as SortOption
         val scanning = values[6] as Boolean
         val scannedOnce = values[7] as Boolean
+        val markState = values[8] as MarkSelectionState
 
         val trimmed = query.trim()
         val filtered = if (trimmed.isEmpty()) {
@@ -78,7 +129,8 @@ class LibraryViewModel(
             allSongs.filter { song ->
                 song.title.contains(trimmed, ignoreCase = true) ||
                     song.artist.contains(trimmed, ignoreCase = true) ||
-                    song.album.contains(trimmed, ignoreCase = true)
+                    song.album.contains(trimmed, ignoreCase = true) ||
+                    song.relativePath.contains(trimmed, ignoreCase = true)
             }
         }
 
@@ -86,19 +138,23 @@ class LibraryViewModel(
         val recent = allSongs.sortedByDescending { it.dateAddedSec }.take(10)
         val albums = libraryRepository.groupAlbums(filtered)
         val artists = libraryRepository.groupArtists(filtered)
+        val folders = libraryRepository.groupFolders(filtered)
 
         LibraryUiState(
+            allSongs = allSongs,
             songs = sortedSongs,
             recentSongs = recent,
             albums = albums,
             artists = artists,
+            folders = folders,
             playlists = playlists,
             favoriteSongs = favSongs,
             favoriteIds = favIds,
             searchQuery = query,
             sortOption = sort,
             isScanning = scanning,
-            hasScannedOnce = scannedOnce
+            hasScannedOnce = scannedOnce,
+            markState = markState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -124,6 +180,64 @@ class LibraryViewModel(
 
     fun onSortOptionChange(option: SortOption) {
         _sortOption.value = option
+    }
+
+    // Tandai / Multi-Select Controls
+    fun toggleMarkMode(targetScope: MarkScope) {
+        _markState.update { current ->
+            if (current.isMarkMode && current.scope == targetScope) {
+                MarkSelectionState()
+            } else {
+                MarkSelectionState(isMarkMode = true, scope = targetScope)
+            }
+        }
+    }
+
+    fun clearMarks() {
+        _markState.value = MarkSelectionState()
+    }
+
+    fun toggleSongMark(songId: Long) {
+        _markState.update { current ->
+            val next = current.markedSongIds.toMutableSet()
+            if (!next.add(songId)) next.remove(songId)
+            current.copy(
+                isMarkMode = true,
+                scope = if (current.scope == MarkScope.FOLDER_SONGS) MarkScope.FOLDER_SONGS else MarkScope.SONGS,
+                markedSongIds = next,
+                markedAlbumKeys = emptySet(),
+                markedFolderPaths = emptySet()
+            )
+        }
+    }
+
+    fun toggleAlbumMark(album: Album) {
+        val key = LibraryUiState.albumKey(album)
+        _markState.update { current ->
+            val next = current.markedAlbumKeys.toMutableSet()
+            if (!next.add(key)) next.remove(key)
+            current.copy(
+                isMarkMode = true,
+                scope = MarkScope.ALBUMS,
+                markedSongIds = emptySet(),
+                markedAlbumKeys = next,
+                markedFolderPaths = emptySet()
+            )
+        }
+    }
+
+    fun toggleFolderMark(folder: MusicFolder) {
+        _markState.update { current ->
+            val next = current.markedFolderPaths.toMutableSet()
+            if (!next.add(folder.path)) next.remove(folder.path)
+            current.copy(
+                isMarkMode = true,
+                scope = MarkScope.FOLDERS,
+                markedSongIds = emptySet(),
+                markedAlbumKeys = emptySet(),
+                markedFolderPaths = next
+            )
+        }
     }
 
     fun toggleFavorite(songId: Long) {
@@ -173,6 +287,9 @@ class LibraryViewModel(
 
     fun observeArtist(artistName: String): Flow<Artist?> =
         uiState.map { state -> state.artists.firstOrNull { it.name == artistName } }
+
+    fun observeFolder(folderPath: String): Flow<MusicFolder?> =
+        uiState.map { state -> state.folders.firstOrNull { it.path == folderPath } }
 
     class Factory(
         private val libraryRepository: MusicLibraryRepository,

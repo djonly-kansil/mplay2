@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,8 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,14 +55,20 @@ import com.example.ui.components.AlbumArtImage
 import com.example.ui.components.SongRow
 import com.example.ui.theme.MplayGold
 import com.example.ui.viewmodel.LibraryUiState
+import com.example.ui.viewmodel.MarkScope
 
 @Composable
 fun AlbumsScreen(
     libraryState: LibraryUiState,
     onSearchChange: (String) -> Unit,
     onRefreshLibrary: () -> Unit,
+    onToggleMarkMode: () -> Unit,
+    onToggleAlbumMark: (Album) -> Unit,
     onAlbumClick: (Album) -> Unit
 ) {
+    val isMarkActive = libraryState.markState.isMarkMode &&
+        libraryState.markState.scope == MarkScope.ALBUMS
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -76,9 +86,11 @@ fun AlbumsScreen(
             )
         }
 
-        LibrarySearchBar(
+        SearchWithMarkBar(
             query = libraryState.searchQuery,
             onQueryChange = onSearchChange,
+            isMarkMode = isMarkActive,
+            onToggleMarkMode = onToggleMarkMode,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -95,25 +107,57 @@ fun AlbumsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(libraryState.albums, key = { "${it.id}_${it.title}" }) { album ->
+                    val isMarked = LibraryUiState.albumKey(album) in libraryState.markState.markedAlbumKeys
                     Card(
-                        onClick = { onAlbumClick(album) },
+                        onClick = {
+                            if (isMarkActive) onToggleAlbumMark(album) else onAlbumClick(album)
+                        },
                         shape = RoundedCornerShape(16.dp),
+                        border = if (isMarkActive && isMarked) BorderStroke(1.5.dp, MplayGold) else null,
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            containerColor = if (isMarkActive && isMarked) {
+                                MplayGold.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
                         )
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            AlbumArtImage(
-                                artUri = album.artUri,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f),
-                                cornerRadius = 12.dp
-                            )
+                            Box {
+                                AlbumArtImage(
+                                    artUri = album.artUri,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f),
+                                    cornerRadius = 12.dp
+                                )
+                                if (isMarkActive) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xAA121214),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isMarked) {
+                                                Icons.Rounded.CheckCircle
+                                            } else {
+                                                Icons.Rounded.RadioButtonUnchecked
+                                            },
+                                            contentDescription = stringResource(R.string.action_mark),
+                                            tint = if (isMarked) MplayGold else Color.White,
+                                            modifier = Modifier.padding(2.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = album.title,
                                 style = MaterialTheme.typography.titleSmall,
+                                color = if (isMarkActive && isMarked) MplayGold else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

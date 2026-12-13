@@ -11,10 +11,21 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
+import com.example.MplayApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val equalizerController = AudioEqualizerController()
+    private var eqCollectorJob: Job? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -29,6 +40,25 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                equalizerController.attachAudioSession(audioSessionId)
+            }
+        })
+
+        if (player.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            equalizerController.attachAudioSession(player.audioSessionId)
+        }
+
+        val settingsRepo = (application as? MplayApplication)?.settingsRepository
+        if (settingsRepo != null) {
+            eqCollectorJob = serviceScope.launch {
+                settingsRepo.equalizerFlow.collectLatest { eqSettings ->
+                    equalizerController.applySettings(eqSettings)
+                }
+            }
+        }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -59,6 +89,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        eqCollectorJob?.cancel()
+        serviceScope.cancel()
+        equalizerController.release()
         mediaSession?.run {
             player.release()
             release()
